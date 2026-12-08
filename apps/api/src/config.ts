@@ -6,6 +6,8 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 export interface AppConfig {
   port: number;
+  /** Interfaz donde escucha. Vacío: todas (comportamiento de siempre). En la VPS, 127.0.0.1. */
+  host: string;
   nodeEnv: string;
   stellarTreasuryPublicKey: string;
   selfSettle: boolean;
@@ -22,6 +24,7 @@ const defaultTreasuryKey = 'GB6X402TREASURYDEMOUNAM2026GOYAHACKPAPERPAYTESTNET';
 
 export const config: AppConfig = {
   port: parseInt(process.env.PORT || '4000', 10),
+  host: process.env.HOST?.trim() || '',
   nodeEnv: process.env.NODE_ENV || 'development',
   stellarTreasuryPublicKey: process.env.STELLAR_TREASURY_PUBLIC_KEY || defaultTreasuryKey,
   selfSettle: process.env.SELF_SETTLE === 'true',
