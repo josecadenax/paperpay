@@ -9,7 +9,7 @@ PaperPay: paywall de artículos científicos con micropagos en USDC sobre Stella
 | Carpeta | Qué hay | Stack |
 |---|---|---|
 | `apps/web` | Sitio (Vercel) | Next.js 16 (App Router), React 19, Tailwind 4, TypeScript estricto |
-| `apps/api` | API (Railway) | Express 4, TypeScript estricto, vitest |
+| `apps/api` | API (VPS) | Express 4, TypeScript estricto, vitest |
 | `packages/shared` | Tipos y constantes de los dos | TypeScript |
 | `docs/` | Plan, PRD, flujo de usuario y QA | Markdown |
 
@@ -35,7 +35,7 @@ Siempre pnpm; nunca npm, yarn ni bun. Node 20 o superior (CI usa Node 22 y pnpm 
 
 ## Código
 
-- **Idioma:** identificadores en inglés; comentarios, documentación, commits y textos de la interfaz en español.
+- **Idioma:** identificadores en inglés; comentarios, documentación y textos de la interfaz en español. Commits en inglés (Conventional Commits).
 - **Web:** sin punto y coma, comillas simples, imports con `@/`. Componentes en `components/` (PascalCase, export con nombre), pantallas en `views/`, llamadas a red y wallet en `services/`, lógica pura en `lib/`, hooks en `hooks/`. Las páginas de `app/` solo montan una vista.
 - **API:** con punto y coma. `controllers/` reciben y responden; la lógica vive en `services/` (`nombre.service.ts`). Toda entrada externa (cuerpo, parámetros, cabeceras) se valida antes de usarla; en código nuevo, con zod. La configuración se lee en `config.ts`; el código nuevo no lee `process.env` en otro lado.
 - **Compartido:** un tipo o constante que usan web y API va en `packages/shared`, no duplicado.
@@ -71,9 +71,9 @@ Siempre pnpm; nunca npm, yarn ni bun. Node 20 o superior (CI usa Node 22 y pnpm 
 
 - Una rama por issue; PR contra `main` con revisión de la otra persona. Nadie aprueba su propio PR.
 - Rebase, no merge, para poner al día una rama. Sin force-push a `main`.
-- Commits en español con prefijo: `feat(web):`, `fix(api):`, `docs:`, `test:`, `ci:`, `chore:`. Un commit, un cambio.
+- Commits en inglés, Conventional Commits: `feat(web):`, `fix(api):`, `docs:`, `test:`, `ci:`, `chore:`. Un commit, un cambio. Sin línea `Co-Authored-By`.
 - El PR dice qué cambia, cómo se probó y qué falta. Si toca la interfaz, lleva captura de móvil y de escritorio.
-- Un push a `main` despliega solo: la web a Vercel y la API a Railway.
+- Un push a `main` despliega la web a Vercel. La API corre en una VPS, despliegue manual por ahora (ver #71).
 
 ## Un agente no hace esto sin que una persona lo pida
 
