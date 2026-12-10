@@ -30,3 +30,6 @@ Thumbs.db
 .env*
 !.env.example
 .agents/
+
+# Rust (contracts/)
+contracts/target/
