@@ -25,7 +25,7 @@ El SOW del Instaward compromete tres entregables en 30 días:
 | Issue | Historia | Entregable |
 |---|---|---|
 | #64 | L1 · Conectar wallet como identidad | base UX |
-| #65 | L2 · Pago que identifica el artículo (memo) | D2 (ruta clásica, opcional) |
+| #65 | L2 · Pago que identifica el artículo (memo) | no requerido (ambas wallets van por contrato) |
 | #66 | L3 · Registro durable y uso único | D2 |
 | #67 | L4 · Acceso permanente ("pagas una vez") | D2 |
 | #68 | L5 · Recuperar un pago a medias | D2 |
@@ -129,14 +129,14 @@ Hoy el pago va completo a una sola tesorería, el reparto 98/2 es un cálculo vi
 
 ```mermaid
 flowchart LR
-  R["Lector (Freighter)"] -->|"invoca pay(payer, paper_id, publisher, amount)"| C["Contrato splitter"]
+  R["Lector (Freighter o Pollar)"] -->|"invoca pay(payer, paper_id, publisher, amount)"| C["Contrato splitter"]
   C -->|"0.49 USDC"| ED["Wallet de la editorial"]
   C -->|"0.01 USDC"| PP["Wallet PaperPay"]
   C -.->|"evento paid (payer, paper_id)"| DB["Registro durable de la API (#66) indexa eventos"]
   DB --> PANEL["Panel editorial por artículo (#76)"]
 ```
 
-El lector (con Freighter) invoca el contrato, que reparte el pago en la misma transacción y emite el evento `paid`. La API indexa esos eventos en un registro durable, que da acceso, uso único y alimenta el panel por artículo.
+El lector (con Freighter o Pollar) invoca el contrato, que reparte el pago en la misma transacción y emite el evento `paid`. La API indexa esos eventos en un registro durable, que da acceso, uso único y alimenta el panel por artículo.
 
 ---
 
@@ -145,9 +145,10 @@ El lector (con Freighter) invoca el contrato, que reparte el pago en la misma tr
 Cerrada entre los dos. Se eligió una **mezcla con el contrato `splitter` de Fernando como base** (ya implementado y probado, no-custodio), en vez de construir desde cero el diseño `paperpay_market` (#54):
 
 - **D1 (reparto):** se usa el `splitter` (`contracts/splitter`), desplegado en testnet. No se reescribe.
-- **D2 (pago ligado + durable):** el registro durable de la API (#66) **indexa los eventos `paid`** del contrato (`payer`, `paper_id`); de ahí salen el acceso, el uso único y la idempotencia. El **memo (#65) deja de ser necesario** en la ruta del contrato (el artículo ya va en el evento); queda solo si se mantiene una ruta clásica.
+- **D2 (pago ligado + durable):** el registro durable de la API (#66) **indexa los eventos `paid`** del contrato (`payer`, `paper_id`); de ahí salen el acceso, el uso único y la idempotencia. El **memo (#65) ya no es necesario**: ambas wallets pagan invocando el contrato y el artículo viaja en el evento `paid`.
 - **Incrementos desde `paperpay_market` (#54):** precio por artículo (E2) y dirección de cobro por editorial, que la API le pasa a `pay(payer, paper_id, publisher, amount)`. El registro y `has_access` on-chain quedan como **v2** si da tiempo.
-- **Ruta de wallet del piloto:** **Freighter invoca el contrato**. **Pollar y x402 quedan como ruta clásica aparte o se posponen** (Pollar no invoca contratos; x402 estándar transfiere a `payTo`, no llama al contrato). Para el SOW basta Freighter + contrato.
+- **Ruta de wallet del piloto:** **las dos wallets invocan el contrato**. Freighter firma la invocación; Pollar la hace con `runTx('invoke_contract', ...)` (verificado en el SDK `@pollar/core` v0.11.3: `invoke_contract` es operación de primera clase, con `contractId`, `method` y `args` tipados). Se descarta la ruta clásica + memo. x402 estándar transfiere a `payTo` y no llama al contrato, así que queda aparte o se pospone.
+- **A probar en testnet (no bloquea):** el `require_auth` anidado del `transfer` del SAC de USDC desde Pollar, y que el patrocinio de fees de Pollar (o XLM precargado) cubra una invocación Soroban (ojo con el `TX_INSUFFICIENT_FEE` que salió en v2).
 
 Nota: tanto el evento como un registro on-chain publican `payer + artículo`. Si más adelante importa la privacidad del lector, se revisa.
 
