@@ -14,7 +14,7 @@ El SOW del Instaward compromete tres entregables en 30 días:
 |---|---|---|
 | **D1** | Reparto on-chain 98/2 | Un contrato Soroban reparte 0.49 a la editorial y 0.01 a PaperPay en la misma transacción, verificable en la red. |
 | **D2** | Pago ligado al artículo + registro durable | El pago identifica el artículo y se guarda en un almacén persistente con uso único; no se pierde al reiniciar ni se reutiliza. |
-| **D3** | Mainnet + piloto con contenido real | Desplegar el cobro en Mainnet y correr un piloto con contenido licenciado o de acceso abierto (sin los 52 artículos ficticios). |
+| **D3** | Mainnet + piloto con contenido real | Desplegar el cobro en Mainnet y correr un piloto con papers de **autores conocidos que son dueños de su propio trabajo** (derechos propios), sin los 52 artículos ficticios. El autor tiene los derechos, autoriza el cobro y recibe el 98%: evita cobrar por contenido ajeno. |
 
 ---
 
@@ -41,7 +41,7 @@ El SOW del Instaward compromete tres entregables en 30 días:
 | #75 | E3 · Reparto on-chain 98/2 | **D1** |
 | #76 | E4 · Panel de ingresos por artículo | D2 (atribución) |
 | #77 | E5 · Identidad de la editorial o autor | base |
-| #78 | E6 · Contenido con licencia o acceso abierto | **D3** |
+| #78 | E6 · Contenido de autores dueños de su propio trabajo | **D3** |
 
 ### Infraestructura
 
@@ -170,4 +170,4 @@ Nota: tanto el evento como un registro on-chain publican `payer + artículo`. Si
 2. **Base en paralelo, sin bloqueo:** E2 (precio por artículo) y E5 (identidad) del lado editorial; L1 y L6 del lado lector.
 3. **Columna vertebral:** L3 (#66, registro durable que indexa los eventos del contrato), que habilita L4, L5 y la atribución de E4.
 4. **Entregables fuertes:** E3 (desplegar e integrar el `splitter`, D1); E4 (panel por artículo) sobre L3.
-5. **D3 al final:** E6 (contenido licenciado) y Mainnet, apoyados en #71.
+5. **D3 al final:** conseguir 3+ autores conocidos dueños de su trabajo + su autorización, publicar sus papers (E1/E6) y Mainnet, apoyados en #71.
