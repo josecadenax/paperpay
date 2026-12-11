@@ -171,3 +171,34 @@ Nota: tanto el evento como un registro on-chain publican `payer + artículo`. Si
 3. **Columna vertebral:** L3 (#66, registro durable que indexa los eventos del contrato), que habilita L4, L5 y la atribución de E4.
 4. **Entregables fuertes:** E3 (desplegar e integrar el `splitter`, D1); E4 (panel por artículo) sobre L3.
 5. **D3 al final:** conseguir 3+ autores conocidos dueños de su trabajo + su autorización, publicar sus papers (E1/E6) y Mainnet, apoyados en #71.
+
+---
+
+## 9. Referencia: endpoints de la API y despliegue
+
+### Endpoints
+
+La API es un servidor Express con cuatro endpoints, todos bajo `/api`. En producción viven en `https://paperpay-api.blockchains.tf`; la web los llama como `/api/*` y Vercel los reenvía al VPS vía `API_PROXY_TARGET`.
+
+| Método y ruta | Qué hace | Pago |
+|---|---|---|
+| `GET /api/health` | Estado de la API: red (testnet), modo (SELF_SETTLE) y tesorería. | no |
+| `GET /api/papers` | Catálogo: lista de artículos con título, autores, disciplina, precio y vista previa. | no |
+| `GET /api/papers/:id` | Un artículo, con tres caminos (abajo). | depende |
+| `POST /api/papers/:id/verify` | Verify-by-hash (camino Pollar): recibe `{ txHash, signerPublicKey }`, verifica en Horizon y emite el JWT. Responde `{ paper, accessToken, txHash }`. | sí |
+
+Los tres caminos de `GET /api/papers/:id`:
+1. Con JWT válido (`Authorization: Bearer …`, ya pagado): 200 con el contenido completo.
+2. Con cabecera `payment-signature` (camino Freighter / x402): liquida el pago, emite el JWT y responde el artículo.
+3. Sin nada: 402 Payment Required con la cabecera `payment-required` (el paywall). Es lo que ve la web antes de pagar.
+
+Hay dos rutas de pago: Freighter por la cabecera en `GET :id`, y Pollar por `POST :id/verify`.
+
+### Despliegue
+
+- **Web (Next.js):** Vercel (`paperpay.press`). Proxea `/api/*` al VPS vía `API_PROXY_TARGET`.
+- **API (Express):** VPS de Fernando, en `https://paperpay-api.blockchains.tf`. Un VPS es una máquina virtual rentada en internet, siempre encendida, con su propio sistema e IP pública.
+  - La API corre como servicio **systemd** escuchando en `127.0.0.1:8110`.
+  - **Caddy** va enfrente como reverse proxy y resuelve el HTTPS (certificado por DNS de Cloudflare); **Cloudflare** proxea el dominio.
+  - Variables de producción en `/etc/paperpay/api.env` (fuera del repo). Deploy manual con `scripts/deploy-vps.sh`.
+  - Se migró desde Railway (daba 404, issue #63) a este VPS como hogar estable del backend.
