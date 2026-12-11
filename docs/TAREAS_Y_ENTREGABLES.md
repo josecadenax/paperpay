@@ -170,7 +170,7 @@ Nota: tanto el evento como un registro on-chain publican `payer + artículo`. Si
 2. **Base en paralelo, sin bloqueo:** E2 (precio por artículo) y E5 (identidad) del lado editorial; L1 y L6 del lado lector.
 3. **Columna vertebral:** L3 (#66, registro durable que indexa los eventos del contrato), que habilita L4, L5 y la atribución de E4.
 4. **Entregables fuertes:** E3 (desplegar e integrar el `splitter`, D1); E4 (panel por artículo) sobre L3.
-5. **D3 al final:** conseguir 3+ autores conocidos dueños de su trabajo + su autorización, publicar sus papers (E1/E6) y Mainnet, apoyados en #71.
+5. **D3 al final:** autores dueños de su trabajo (1 ya conseguido por Fernando, 2 por José Luis), su autorización, publicar sus papers (E1/E6) y Mainnet, apoyados en #71.
 
 ---
 
