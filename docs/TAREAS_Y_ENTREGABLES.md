@@ -13,7 +13,7 @@ El SOW del Instaward compromete tres entregables en 30 días:
 | # | Entregable | En una línea |
 |---|---|---|
 | **D1** | Reparto on-chain 98/2 | Un contrato Soroban reparte 0.49 a la editorial y 0.01 a PaperPay en la misma transacción, verificable en la red. |
-| **D2** | Pago ligado al artículo + registro durable | El pago identifica el artículo (memo) y se guarda en un almacén persistente con uso único; no se pierde al reiniciar ni se reutiliza. |
+| **D2** | Pago ligado al artículo + registro durable | El pago identifica el artículo y se guarda en un almacén persistente con uso único; no se pierde al reiniciar ni se reutiliza. |
 | **D3** | Mainnet + piloto con contenido real | Desplegar el cobro en Mainnet y correr un piloto con contenido licenciado o de acceso abierto (sin los 52 artículos ficticios). |
 
 ---
@@ -25,7 +25,7 @@ El SOW del Instaward compromete tres entregables en 30 días:
 | Issue | Historia | Entregable |
 |---|---|---|
 | #64 | L1 · Conectar wallet como identidad | base UX |
-| #65 | L2 · Pago que identifica el artículo (memo) | D2 |
+| #65 | L2 · Pago que identifica el artículo (memo) | D2 (ruta clásica, opcional) |
 | #66 | L3 · Registro durable y uso único | D2 |
 | #67 | L4 · Acceso permanente ("pagas una vez") | D2 |
 | #68 | L5 · Recuperar un pago a medias | D2 |
@@ -48,7 +48,8 @@ El SOW del Instaward compromete tres entregables en 30 días:
 | Issue | Tarea | Estado |
 |---|---|---|
 | #63 | Apuntar la web al backend de la VPS | **hecho** (2026-12-09) |
-| #71 | CI/CD del backend en la VPS | pendiente |
+| #72 | Kit de despliegue en la VPS + CI de la API | aprobado, por mergear |
+| #71 | CI/CD automático del backend en la VPS | pendiente (fase 2) |
 
 ---
 
@@ -57,11 +58,10 @@ El SOW del Instaward compromete tres entregables en 30 días:
 ```mermaid
 flowchart LR
   D1["D1 · Reparto on-chain"]
-  D2["D2 · Memo + registro durable"]
+  D2["D2 · Registro durable"]
   D3["D3 · Mainnet + piloto"]
 
   D1 --> E3["E3 #75"]
-  D2 --> L2["L2 #65"]
   D2 --> L3["L3 #66"]
   D2 --> L4["L4 #67"]
   D2 --> L5["L5 #68"]
@@ -70,7 +70,7 @@ flowchart LR
   D3 --> INFRA["Despliegue + #71"]
 ```
 
-El track editorial aporta el reparto (D1) y la atribución de ingresos (parte de D2). El track lector aporta el memo y el registro durable (D2). D3 (Mainnet y piloto) se apoya en ambos y en infraestructura.
+El track editorial aporta el reparto (D1) y la atribución de ingresos (parte de D2). El track lector aporta el registro durable (D2). D3 (Mainnet y piloto) se apoya en ambos y en infraestructura.
 
 ---
 
@@ -82,37 +82,34 @@ flowchart TD
     E5["E5 #77 Identidad"]
     E1["E1 #73 Publicar"]
     E2["E2 #74 Precio por artículo"]
-    E3["E3 #75 Reparto on-chain"]
+    E3["E3 #75 Integrar reparto"]
     E4["E4 #76 Panel de ingresos"]
     E6["E6 #78 Contenido licenciado"]
   end
   subgraph READ["Lector · Fernando"]
     L1["L1 #64 Conectar wallet"]
-    L2["L2 #65 Pago con memo"]
     L3["L3 #66 Registro durable"]
     L4["L4 #67 Acceso permanente"]
     L5["L5 #68 Recuperar pago"]
   end
-  DEC{"Decisión: memo clásico vs contrato Soroban"}
+  SPL["Contrato splitter · Fernando · D1"]
 
   E5 --> E1 --> E2
   E1 --> E3
   E1 --> E6
-  L3 --> L2
+  SPL --> E3
+  SPL --> L3
   L3 --> L4
   L3 --> L5
-  DEC --> E3
-  DEC --> L2
-  L2 --> E4
   L3 --> E4
   E1 --> E4
 ```
 
 Lecturas del grafo:
 - **E5 es la base** del track editorial; no depende de nada.
-- **L3 (registro durable) es la base** del track lector; L2, L4 y L5 se apoyan en ella.
-- **E4 (panel de ingresos) depende de ambos tracks:** necesita el memo (L2), el registro durable (L3) y el dueño del artículo (E1).
-- La **decisión memo vs Soroban** gatea E3 y L2 (y por lo tanto E4).
+- **El contrato `splitter`** (ya implementado por Fer) alimenta E3 (reparto) y el registro durable L3, que indexa sus eventos.
+- **L3 (registro durable) es la base** del lado lector para D2: L4, L5 y la atribución de E4 se apoyan en ella.
+- **E4 (panel de ingresos) depende de ambos tracks:** el registro durable (L3) y el dueño del artículo (E1).
 
 ---
 
@@ -128,47 +125,49 @@ flowchart LR
 
 Hoy el pago va completo a una sola tesorería, el reparto 98/2 es un cálculo visual (no on-chain) y el panel estima ingresos leyendo Horizon, sin saber qué artículo se leyó.
 
-### Objetivo
+### Objetivo (decisión tomada)
 
 ```mermaid
 flowchart LR
-  R["Lector"] -->|"pago que identifica el artículo"| C["Contrato Soroban (reparto)"]
+  R["Lector (Freighter)"] -->|"invoca pay(payer, paper_id, publisher, amount)"| C["Contrato splitter"]
   C -->|"0.49 USDC"| ED["Wallet de la editorial"]
   C -->|"0.01 USDC"| PP["Wallet PaperPay"]
-  C -.->|"hash + artículo + wallet"| DB["Registro durable (#66)"]
+  C -.->|"evento paid (payer, paper_id)"| DB["Registro durable de la API (#66) indexa eventos"]
   DB --> PANEL["Panel editorial por artículo (#76)"]
 ```
 
-En el objetivo, un contrato reparte el pago en la misma transacción y el registro durable guarda qué wallet compró qué artículo, lo que alimenta el panel por artículo y el acceso permanente.
+El lector (con Freighter) invoca el contrato, que reparte el pago en la misma transacción y emite el evento `paid`. La API indexa esos eventos en un registro durable, que da acceso, uso único y alimenta el panel por artículo.
 
 ---
 
-## 6. Decisión clave: memo clásico vs contrato Soroban
+## 6. Decisión tomada: contrato splitter + eventos (2026-12-10)
 
-Es la decisión que más amarra los dos tracks (ver #65):
+Cerrada entre los dos. Se eligió una **mezcla con el contrato `splitter` de Fernando como base** (ya implementado y probado, no-custodio), en vez de construir desde cero el diseño `paperpay_market` (#54):
 
-- **Pago clásico con memo:** la transacción lleva en el memo el hash del artículo. Simple, ya sabemos que Freighter lo soporta; **falta confirmar si Pollar permite `memo` en `sendPayment`**. El reparto 98/2 tendría que hacerse aparte (hoy es visual).
-- **Contrato Soroban:** el reparto 98/2 ocurre on-chain en la misma transacción (cumple D1), pero una llamada a contrato **no lleva memo clásico**, así que la identificación del artículo pasaría por un argumento del contrato o por el registro durable, no por el memo.
+- **D1 (reparto):** se usa el `splitter` (`contracts/splitter`), desplegado en testnet. No se reescribe.
+- **D2 (pago ligado + durable):** el registro durable de la API (#66) **indexa los eventos `paid`** del contrato (`payer`, `paper_id`); de ahí salen el acceso, el uso único y la idempotencia. El **memo (#65) deja de ser necesario** en la ruta del contrato (el artículo ya va en el evento); queda solo si se mantiene una ruta clásica.
+- **Incrementos desde `paperpay_market` (#54):** precio por artículo (E2) y dirección de cobro por editorial, que la API le pasa a `pay(payer, paper_id, publisher, amount)`. El registro y `has_access` on-chain quedan como **v2** si da tiempo.
+- **Ruta de wallet del piloto:** **Freighter invoca el contrato**. **Pollar y x402 quedan como ruta clásica aparte o se posponen** (Pollar no invoca contratos; x402 estándar transfiere a `payTo`, no llama al contrato). Para el SOW basta Freighter + contrato.
 
-Impacto: afecta **E3** (reparto), **E4** (atribución de ingresos) y **L2** (cómo paga el lector). Conviene cerrarla entre los dos antes de arrancar E3/E4 y L2.
+Nota: tanto el evento como un registro on-chain publican `payer + artículo`. Si más adelante importa la privacidad del lector, se revisa.
 
 ---
 
 ## 7. Estado actual verificado del código
 
 - **Precio por artículo:** los datos (`apps/api/data/papers.json`) ya traen `priceUsdc` y la vista previa lo expone, pero el backend cobra y verifica el **0.50 global** (`DEFAULT_PAPER_PRICE_STROOPS` en `x402.service` y `payment-verification.service`). E2 está a medio camino.
+- **Reparto on-chain / Soroban:** contrato `splitter` **implementado y probado por Fernando** (rama `contracts/splitter-from-fork`, 11 pruebas), **sin desplegar ni conectar** todavía (E3/#75).
 - **Pagos verificados:** viven en memoria; un reinicio los borra (#56, ahora #66).
 - **Panel editorial:** `apps/web/src/services/editorial.ts` lee pagos entrantes a la tesorería en Horizon y estima el 98/2; no atribuye por artículo.
 - **Tesorería:** una sola cuenta (`GAB2NX…CWRV`); no hay dirección de cobro por editorial.
-- **Reparto on-chain / Soroban:** no implementado (#30, ahora E3/#75).
 - **Red:** todo testnet.
 
 ---
 
 ## 8. Orden de trabajo sugerido
 
-1. **Cerrar la decisión memo vs Soroban** (sección 6), porque gatea E3, E4 y L2.
+1. **Decisión del contrato:** cerrada (sección 6): `splitter` de Fer + eventos indexados por #66.
 2. **Base en paralelo, sin bloqueo:** E2 (precio por artículo) y E5 (identidad) del lado editorial; L1 y L6 del lado lector.
-3. **Columna vertebral:** L3 (registro durable), que habilita L2, L4, L5 y la atribución de E4.
-4. **Entregables fuertes:** E3 (reparto, D1) una vez tomada la decisión; E4 (panel por artículo) sobre L2 y L3.
+3. **Columna vertebral:** L3 (#66, registro durable que indexa los eventos del contrato), que habilita L4, L5 y la atribución de E4.
+4. **Entregables fuertes:** E3 (desplegar e integrar el `splitter`, D1); E4 (panel por artículo) sobre L3.
 5. **D3 al final:** E6 (contenido licenciado) y Mainnet, apoyados en #71.
