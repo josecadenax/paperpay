@@ -13,6 +13,11 @@ export const USDC_TESTNET_ISSUER = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT
 export const DEFAULT_PAPER_PRICE_USDC = 0.50;
 export const DEFAULT_PAPER_PRICE_STROOPS = '5000000';
 
+// Rango permitido del precio por lectura (micropagos). E2 (#74).
+// PaperPay es micropagos por diseño: el precio siempre vive en esta banda.
+export const PAPER_PRICE_MIN_USDC = 0.05;
+export const PAPER_PRICE_MAX_USDC = 2.00;
+
 // Vigencia de acceso tras la compra
 export const ACCESS_TOKEN_EXPIRATION_HOURS = 24;
 

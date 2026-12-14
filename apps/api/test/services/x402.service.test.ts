@@ -13,7 +13,8 @@ describe('X402Service', () => {
   it('should create valid payment requirement payload matching x402 v2 spec', () => {
     const requirement = x402Service.createPaymentRequirement(
       'autonomous-ai-micropayments',
-      'Autonomous Agentic Payments'
+      'Autonomous Agentic Payments',
+      DEFAULT_PAPER_PRICE_STROOPS
     );
 
     expect(requirement.accepts).toHaveLength(1);
@@ -65,7 +66,7 @@ describe('X402Service', () => {
       signature: 'mock_signature_data',
     };
 
-    await expect(x402Service.settlePayment(signaturePayload, 'autonomous-ai-micropayments'))
+    await expect(x402Service.settlePayment(signaturePayload, 'autonomous-ai-micropayments', DEFAULT_PAPER_PRICE_STROOPS))
       .rejects.toThrow('Los pagos simulados están deshabilitados');
   });
 
@@ -77,7 +78,7 @@ describe('X402Service', () => {
         scheme: 'exact', network: 'stellar:testnet',
         signerPublicKey: 'GDEMOLECTORUNAMTESTNETWALLET1234567890ABCDEF',
         signature: 'unsigned-demo-signature',
-      }, 'autonomous-ai-micropayments');
+      }, 'autonomous-ai-micropayments', DEFAULT_PAPER_PRICE_STROOPS);
       expect(result.txHash).toMatch(/^mock_tx_/);
     } finally {
       config.demoPayments = previous;
@@ -93,7 +94,7 @@ describe('X402Service', () => {
     } as X402PaymentSignatureHeader;
 
     await expect(
-      x402Service.settlePayment(invalidPayload, 'autonomous-ai-micropayments')
+      x402Service.settlePayment(invalidPayload, 'autonomous-ai-micropayments', DEFAULT_PAPER_PRICE_STROOPS)
     ).rejects.toThrow();
   });
 });

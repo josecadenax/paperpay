@@ -1,7 +1,7 @@
 import {
-  DEFAULT_PAPER_PRICE_STROOPS,
   STELLAR_NETWORK,
   USDC_TESTNET_ISSUER,
+  parseStroops,
 } from '@paperpay/shared';
 import { config } from '../config';
 
@@ -29,6 +29,8 @@ export interface VerifiedPayment {
   txHash: string;
   paperId: string;
   signerPublicKey: string;
+  /** Precio del artículo en stroops; el pago on-chain debe coincidir (E2). */
+  amountStroops: string;
 }
 
 export class PaymentVerificationError extends Error {
@@ -113,11 +115,12 @@ export class PaymentVerificationService {
       operation.asset_type === 'credit_alphanum4' &&
       operation.asset_code === 'USDC' &&
       operation.asset_issuer === USDC_TESTNET_ISSUER &&
-      this.isExactPrice(operation.amount)
+      this.isExactPrice(operation.amount, input.amountStroops)
     ));
 
     if (!hasExactPayment) {
-      throw new PaymentVerificationError(402, 'La transacción no contiene un pago exacto de 0.50 USDC a la tesorería.');
+      const priceUsdc = (Number(input.amountStroops) / 10_000_000).toFixed(2);
+      throw new PaymentVerificationError(402, `La transacción no contiene un pago exacto de ${priceUsdc} USDC a la tesorería.`);
     }
   }
 
@@ -130,11 +133,9 @@ export class PaymentVerificationService {
     }
   }
 
-  private isExactPrice(amount: string | undefined): boolean {
-    if (!amount || !/^\d+(?:\.\d{1,7})?$/.test(amount)) return false;
-    const [whole, fraction = ''] = amount.split('.');
-    const stroops = BigInt(`${whole}${fraction.padEnd(7, '0')}`);
-    return stroops === BigInt(DEFAULT_PAPER_PRICE_STROOPS);
+  private isExactPrice(amount: string | undefined, expectedStroops: string): boolean {
+    const stroops = parseStroops(amount);
+    return stroops !== null && stroops === BigInt(expectedStroops);
   }
 
   private async fetchJson<T>(path: string): Promise<T> {

@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import app from '../../src/app';
 import { x402Service } from '../../src/services/x402.service';
+import { papersService } from '../../src/services/papers.service';
+import { PaperFull } from '@paperpay/shared';
 import { paymentVerificationService } from '../../src/services/payment-verification.service';
 import { decodeBase64Json, encodeBase64Json } from '../../src/utils/base64';
 import { jwtService } from '../../src/services/jwt.service';
@@ -188,7 +190,7 @@ describe('Papers Controller & x402 Endpoints', () => {
       expect(res.body.paper.id).toBe(targetPaperId);
       expect(res.body.accessToken).toBeDefined();
       expect(res.body.txHash).toBe(txHash);
-      expect(verification).toHaveBeenCalledWith({ paperId: targetPaperId, signerPublicKey, txHash });
+      expect(verification).toHaveBeenCalledWith({ paperId: targetPaperId, signerPublicKey, txHash, amountStroops: '5000000' });
       verification.mockRestore();
     });
 
@@ -229,6 +231,33 @@ describe('Papers Controller & x402 Endpoints', () => {
         verification.mockRestore();
         errorLog.mockRestore();
       }
+    });
+  });
+
+  describe('E2: precio por artículo', () => {
+    function paperWithPrice(priceUsdc: number): PaperFull {
+      return { id: targetPaperId, title: 'Test', priceUsdc } as unknown as PaperFull;
+    }
+
+    function amountFor(priceUsdc: number): Promise<string> {
+      const spy = vi.spyOn(papersService, 'getPaperById').mockReturnValue(paperWithPrice(priceUsdc));
+      return request(app).get(`/api/papers/${targetPaperId}`).then((res) => {
+        spy.mockRestore();
+        expect(res.status).toBe(402);
+        return decodeBase64Json<X402PaymentRequiredHeader>(res.headers['payment-required']).accepts[0].amount;
+      });
+    }
+
+    it('charges the price set on the article', async () => {
+      expect(await amountFor(0.75)).toBe('7500000');
+    });
+
+    it('clamps a price above the maximum down to 2.00 USDC', async () => {
+      expect(await amountFor(5)).toBe('20000000');
+    });
+
+    it('clamps a price below the minimum up to 0.05 USDC', async () => {
+      expect(await amountFor(0.01)).toBe('500000');
     });
   });
 });
