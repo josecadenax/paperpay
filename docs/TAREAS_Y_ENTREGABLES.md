@@ -156,7 +156,7 @@ Nota: tanto el evento como un registro on-chain publican `payer + artículo`. Si
 
 ## 7. Estado actual verificado del código
 
-- **Precio por artículo:** los datos (`apps/api/data/papers.json`) ya traen `priceUsdc` y la vista previa lo expone, pero el backend cobra y verifica el **0.50 global** (`DEFAULT_PAPER_PRICE_STROOPS` en `x402.service` y `payment-verification.service`). E2 está a medio camino.
+- **Precio por artículo (E2):** implementado en el PR #79 (rama `feat/precio-por-articulo-74`, en revisión). El backend cobra y verifica el `priceUsdc` de cada artículo, acotado a la banda de micropago **[0.05, 2.00] USDC** (default 0.50 si falta o es inválido). Solo backend + `shared`; la web ya usa el `amount` del header `payment-required`. Los 52 artículos siguen en 0.50, así que lo visible no cambia hasta que un autor fije otro precio (E1).
 - **Reparto on-chain / Soroban:** contrato `splitter` **implementado y probado por Fernando** (rama `contracts/splitter-from-fork`, 11 pruebas), **sin desplegar ni conectar** todavía (E3/#75).
 - **Pagos verificados:** viven en memoria; un reinicio los borra (#56, ahora #66).
 - **Panel editorial:** `apps/web/src/services/editorial.ts` lee pagos entrantes a la tesorería en Horizon y estima el 98/2; no atribuye por artículo.
@@ -203,3 +203,41 @@ Hay dos rutas de pago: Freighter por la cabecera en `GET :id`, y Pollar por `POS
   - **Caddy** va enfrente como reverse proxy y resuelve el HTTPS (certificado por DNS de Cloudflare); **Cloudflare** proxea el dominio.
   - Variables de producción en `/etc/paperpay/api.env` (fuera del repo). Deploy manual con `scripts/deploy-vps.sh`.
   - Se migró desde Railway (daba 404, issue #63) a este VPS como hogar estable del backend.
+
+---
+
+## 10. Plan detallado: E5 · Identidad del autor (#77)
+
+**Meta:** un autor entra con Pollar o Freighter y demuestra que la wallet es suya **firmando un reto** (sin mover fondos); con eso se abre su sesión de autor, ligada a sus artículos y a su cuenta de cobro. Decisión: **reto completo desde el piloto** (no "conectar y confiar"), para que nadie publique en nombre de otro ni vea su panel.
+
+### Por qué el reto (y en qué difiere del lector)
+
+- El **lector** firma un **pago**; la prueba es "¿llegó el dinero?". No necesita identidad.
+- El **autor** no paga: necesita probar **propiedad** de la wallet *antes* de publicar y cobrar.
+- Una dirección de wallet es pública (como un número de cuenta); teclearla no prueba nada. Firmar un reto aleatorio con la llave privada sí: solo el dueño puede producir esa firma (como meter el NIP).
+
+### Las tres piezas
+
+1. **Conectar wallet** (Pollar/Freighter): ya existe del lado del lector (L1/#64); se reutiliza.
+2. **Probar propiedad (reto):**
+   - `POST /api/authors/challenge` → devuelve un reto (nonce con caducidad, atado a la wallet).
+   - La wallet firma el reto. Verificado en el SDK: Pollar soporta `signStellarMessage` y SEP-10 nativo (`/auth/wallet/challenge`); Freighter firma retos SEP-10 estándar.
+   - `POST /api/authors/session` → verifica la firma con `stellar-sdk` → emite **JWT de autor** y hace *upsert* del autor en el almacén durable.
+3. **Almacén de autores:** hoy no existe (el catálogo es estático). Se cruza con el #66 de Fernando (almacén durable de pagos).
+
+### Frontend
+
+- Pantalla de inicio de autor (la del mockup): botones Pollar / Freighter.
+- Estado de sesión en el encabezado ("Autor: GDTA…") y guardas para las vistas de autor (panel, publicar).
+
+### Qué desbloquea
+
+E1 (publicar: necesita identidad + almacén), E4 (panel por autor) y la cuenta de cobro de E3 (= la wallet del autor).
+
+### Puntos a cerrar con Fernando (coordinación)
+
+1. **Almacén durable (lo más importante):** ¿uno solo (pagos + autores + artículos), con Fer dueño de la infra, o separado? ¿Tecnología (SQLite, Postgres, archivo)?
+2. **Wallet del lector:** reutilizar su connect + helpers de firma de L1/#64 para no reimplementar.
+3. **Mecanismo del reto:** SEP-10 (reto como tx contrafirmada) vs mensaje firmado (`signStellarMessage`); alinear con el flujo del lector.
+4. **Sesión:** extender el `jwtService` actual (tokens por-artículo) con un claim de rol "autor", o token aparte.
+5. **Identidad = wallet:** una misma puede ser lector y autor; "autor" es solo si ya publicó.
