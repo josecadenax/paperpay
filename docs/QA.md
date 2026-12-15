@@ -1,5 +1,18 @@
 # Estado de QA
 
+## Contrato de reparto en testnet (#75), 15 de diciembre de 2026
+
+**Comprobado:**
+
+- `pnpm test:contracts`: 11 pruebas del contrato con un SAC de USDC simulado. Cubren el reparto 98/2, el redondeo a favor de la editorial, el evento `paid`, la firma del lector y los rechazos (monto, id del artículo, comisión, saldo).
+- WASM compilado con stellar-cli 30.1.0 y desplegado en testnet: `CDE74TBPPVOQLAU4KQBRPS7QFHU3LG7XFX3T345EHYVDXZXPK5JGENIN`.
+- Pago real en testnet con `contracts/scripts/pago-testnet.sh`, transacción `e2da1cb93e6f50f16bb783d123ffcc758fd848306f000bc2dac5a147c9006337`:
+  - el lector pagó 0.50 USDC;
+  - la editorial recibió 0.49 y la tesorería 0.01, en la misma transacción;
+  - Horizon muestra las dos transferencias y el RPC el evento `paid` con el artículo.
+
+**No comprobado:** el contrato todavía no está conectado a la API ni a la web; ningún lector de la web paga por él.
+
 ## Almacén durable de pagos (#66), 14 de diciembre de 2026
 
 **Comprobado:** `pnpm test` con 65 pruebas de la API (ya con el precio por artículo de #79). Las nuevas cubren las migraciones, que el archivo conserve los pagos al reabrirlo, que un hash verificado siga dando acceso después de un "reinicio" sin volver a consultar Horizon, que no sirva para otro artículo ni otra wallet, los rechazos por monto menor, otro activo, otro emisor y otro destino (sin guardar nada), que un pago x402 liquidado quede guardado, y que el monto guardado sea el precio del artículo que se cobró (Pollar y x402), no el precio por defecto.
