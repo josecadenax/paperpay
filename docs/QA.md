@@ -1,5 +1,11 @@
 # Estado de QA
 
+## Almacén durable de pagos (#66), 14 de diciembre de 2026
+
+**Comprobado:** `pnpm test` con 65 pruebas de la API (ya con el precio por artículo de #79). Las nuevas cubren las migraciones, que el archivo conserve los pagos al reabrirlo, que un hash verificado siga dando acceso después de un "reinicio" sin volver a consultar Horizon, que no sirva para otro artículo ni otra wallet, los rechazos por monto menor, otro activo, otro emisor y otro destino (sin guardar nada), que un pago x402 liquidado quede guardado, y que el monto guardado sea el precio del artículo que se cobró (Pollar y x402), no el precio por defecto.
+
+**No comprobado:** un pago real contra la VPS con la base nueva, ni un reinicio real del servicio con systemd.
+
 ## Revisión del 27 de septiembre de 2026 (v2.0.0)
 
 Desde la revisión del 25 de septiembre se agregó el pago con Pollar (v2) y el despliegue automático de web y API desde `main`.

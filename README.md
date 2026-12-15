@@ -72,7 +72,7 @@ Las pruebas cubren el catálogo, el 402, JWT, el modo demo y la verificación po
 
 La API se niega a arrancar en `NODE_ENV=production` sin un `JWT_SECRET` de al menos 32 caracteres, una `STELLAR_TREASURY_PUBLIC_KEY` válida y, si no usa `SELF_SETTLE`, una `OPENZEPPELIN_API_KEY`. Genera el `JWT_SECRET` de forma aleatoria; los valores de los archivos de ejemplo y de la historia del repositorio son públicos y no deben usarse. La clave de tesorería de ejemplo no es una cuenta real. `DEMO_PAYMENTS` se desactiva siempre en producción.
 
-La protección contra reutilizar un hash de Pollar vive en memoria: un reinicio o varias instancias la pierden. Antes de mainnet debe pasar a un almacén persistente.
+Los pagos verificados se guardan en un almacén SQLite (`DATABASE_PATH`) con el hash como llave única: un reinicio no los borra y un hash no sirve para otro artículo ni otra wallet. Funciona con una sola instancia de la API.
 
 ## Documentación
 
