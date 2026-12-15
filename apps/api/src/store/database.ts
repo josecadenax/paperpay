@@ -1,0 +1,60 @@
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { config } from '../config';
+
+/**
+ * Migraciones del almacén durable, en orden. `PRAGMA user_version` guarda
+ * cuántas ya se aplicaron. Una migración publicada no se edita: los cambios
+ * van en una nueva al final de la lista.
+ */
+const MIGRATIONS: readonly string[] = [
+  // 1 · Pagos verificados (#66). El hash de la transacción es la llave única:
+  // un pago desbloquea un solo artículo para una sola wallet.
+  `CREATE TABLE payments (
+     tx_hash        TEXT PRIMARY KEY,
+     paper_id       TEXT NOT NULL,
+     payer          TEXT NOT NULL,
+     amount_stroops TEXT NOT NULL,
+     method         TEXT NOT NULL CHECK (method IN ('pollar', 'x402')),
+     created_at     TEXT NOT NULL
+   ) STRICT;
+   CREATE INDEX payments_by_payer_paper ON payments (payer, paper_id);`,
+];
+
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
+/** Abre (o crea) la base y aplica las migraciones pendientes. `:memory:` sirve para pruebas. */
+export function openDatabase(file: string): DatabaseSync {
+  if (file !== ':memory:') mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
+  migrate(db);
+  return db;
+}
+
+function migrate(db: DatabaseSync): void {
+  const { user_version: current } = db.prepare('PRAGMA user_version').get() as { user_version: number };
+  if (current > MIGRATIONS.length) {
+    throw new Error(`La base está en la versión ${current} y este código solo conoce hasta la ${MIGRATIONS.length}.`);
+  }
+  for (let version = current; version < MIGRATIONS.length; version++) {
+    db.exec('BEGIN');
+    try {
+      db.exec(MIGRATIONS[version]);
+      db.exec(`PRAGMA user_version = ${version + 1}`);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+}
+
+let shared: DatabaseSync | undefined;
+
+/** Base compartida del proceso, en `config.databasePath`. Se abre la primera vez que se pide. */
+export function getDatabase(): DatabaseSync {
+  shared ??= openDatabase(config.databasePath);
+  return shared;
+}

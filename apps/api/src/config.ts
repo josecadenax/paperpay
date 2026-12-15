@@ -18,6 +18,8 @@ export interface AppConfig {
   paymentVerificationMaxAgeSeconds: number;
   jwtSecret: string;
   corsOrigins: string[];
+  /** Archivo SQLite del almacén durable (pagos). En pruebas, `:memory:`. */
+  databasePath: string;
 }
 
 const defaultTreasuryKey = 'GB6X402TREASURYDEMOUNAM2026GOYAHACKPAPERPAYTESTNET';
@@ -37,4 +39,6 @@ export const config: AppConfig = {
   corsOrigins: process.env.CORS_ORIGINS
     ? process.env.CORS_ORIGINS.split(',').map((s) => s.trim())
     : ['http://localhost:3000', 'http://localhost:4000', 'https://paperpay.vercel.app'],
+  databasePath: process.env.DATABASE_PATH?.trim() ||
+    (process.env.NODE_ENV === 'test' ? ':memory:' : path.resolve(process.cwd(), '.data/paperpay.db')),
 };
