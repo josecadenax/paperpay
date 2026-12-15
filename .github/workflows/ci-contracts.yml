@@ -1,0 +1,33 @@
+name: CI Contracts
+
+# Pruebas del contrato Soroban de reparto (contracts/). No compila el WASM ni despliega:
+# eso pide stellar-cli y se hace a mano con contracts/scripts/desplegar-testnet.sh.
+on:
+  pull_request:
+    paths:
+      - 'contracts/**'
+      - '.github/workflows/ci-contracts.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'contracts/**'
+      - '.github/workflows/ci-contracts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-contracts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test contracts
+        run: cargo test --locked --manifest-path contracts/Cargo.toml
