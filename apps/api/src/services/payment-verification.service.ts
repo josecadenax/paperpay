@@ -4,6 +4,7 @@ import {
   parseStroops,
 } from '@paperpay/shared';
 import { config } from '../config';
+import { PaymentStore, getPaymentStore, type PaymentRecord } from '../store/payments.store';
 
 interface HorizonTransaction {
   successful?: boolean;
@@ -44,19 +45,22 @@ export class PaymentVerificationError extends Error {
 }
 
 /**
- * Verifies payments submitted by Pollar. Receipts live in memory because this
- * MVP has no database; deploying more than one instance or restarting it loses
- * replay protection. A persistent receipt store is required before production.
+ * Verifica los pagos que manda Pollar. Cada pago verificado queda en el
+ * almacén durable (#66): un reinicio no lo borra y el mismo hash no sirve para
+ * otro artículo ni para otra wallet. `pending` solo evita consultar Horizon dos
+ * veces a la vez por el mismo hash dentro de este proceso.
  */
 export class PaymentVerificationService {
-  private readonly receipts = new Map<string, VerifiedPayment>();
   private readonly pending = new Map<string, Promise<VerifiedPayment>>();
+
+  /** Sin `store`, usa el almacén compartido del proceso. Las pruebas pasan uno propio. */
+  public constructor(private readonly storeOverride?: PaymentStore) {}
 
   public async verifyByHash(input: VerifiedPayment): Promise<VerifiedPayment> {
     this.validateInput(input);
 
-    const receipt = this.receipts.get(input.txHash);
-    if (receipt) return this.requireSameReceipt(receipt, input);
+    const receipt = this.store().get(input.txHash);
+    if (receipt) return this.requireSameReceipt(toVerifiedPayment(receipt), input);
 
     const inFlight = this.pending.get(input.txHash);
     if (inFlight) {
@@ -64,9 +68,15 @@ export class PaymentVerificationService {
     }
 
     const verification = this.verifyOnHorizon(input)
-      .then(() => {
-        this.receipts.set(input.txHash, input);
-        return input;
+      .then((amountStroops) => {
+        const saved = this.store().save({
+          txHash: input.txHash,
+          paperId: input.paperId,
+          payer: input.signerPublicKey,
+          amountStroops,
+          method: 'pollar',
+        });
+        return this.requireSameReceipt(toVerifiedPayment(saved), input);
       })
       .finally(() => this.pending.delete(input.txHash));
 
@@ -74,9 +84,8 @@ export class PaymentVerificationService {
     return verification;
   }
 
-  public clearReceiptsForTests(): void {
-    this.receipts.clear();
-    this.pending.clear();
+  private store(): PaymentStore {
+    return this.storeOverride ?? getPaymentStore();
   }
 
   private validateInput(input: VerifiedPayment): void {
@@ -95,7 +104,8 @@ export class PaymentVerificationService {
     throw new PaymentVerificationError(409, 'Esta transacción ya fue usada para desbloquear otro artículo o firmante.');
   }
 
-  private async verifyOnHorizon(input: VerifiedPayment): Promise<void> {
+  /** Devuelve el monto pagado, en stroops, si la transacción cumple todo. */
+  private async verifyOnHorizon(input: VerifiedPayment): Promise<string> {
     const transaction = await this.fetchJson<HorizonTransaction>(`/transactions/${input.txHash}`);
     if (transaction.successful !== true) {
       throw new PaymentVerificationError(402, 'La transacción no fue confirmada correctamente en Stellar.');
@@ -122,6 +132,7 @@ export class PaymentVerificationService {
       const priceUsdc = (Number(input.amountStroops) / 10_000_000).toFixed(2);
       throw new PaymentVerificationError(402, `La transacción no contiene un pago exacto de ${priceUsdc} USDC a la tesorería.`);
     }
+    return input.amountStroops;
   }
 
   private requireRecent(createdAt: string | undefined): void {
@@ -160,3 +171,12 @@ export class PaymentVerificationService {
 }
 
 export const paymentVerificationService = new PaymentVerificationService();
+
+function toVerifiedPayment(record: PaymentRecord): VerifiedPayment {
+  return {
+    txHash: record.txHash,
+    paperId: record.paperId,
+    signerPublicKey: record.payer,
+    amountStroops: record.amountStroops,
+  };
+}
