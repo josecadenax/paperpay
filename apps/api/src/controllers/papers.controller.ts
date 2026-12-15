@@ -5,6 +5,7 @@ import {
   X402_HEADERS,
   X402PaymentResponseHeader,
   X402PaymentVerificationHeader,
+  resolvePaperPriceStroops,
 } from '@paperpay/shared';
 import { config } from '../config';
 import { jwtService } from '../services/jwt.service';
@@ -42,6 +43,9 @@ export class PapersController {
       return;
     }
 
+    // Precio efectivo del artículo (acotado al rango de micropago). E2.
+    const amountStroops = resolvePaperPriceStroops(paper.priceUsdc);
+
     // 1. Verificación de JWT previo (Bearer token)
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -61,7 +65,7 @@ export class PapersController {
     if (rawSignatureHeader) {
       try {
         const signaturePayload = x402Service.parseSignatureHeader(rawSignatureHeader);
-        const settlement = await x402Service.settlePayment(signaturePayload, id);
+        const settlement = await x402Service.settlePayment(signaturePayload, id, amountStroops);
 
         if (settlement.success) {
           // Generar token JWT de acceso por 24 horas
@@ -103,7 +107,7 @@ export class PapersController {
     }
 
     // 3. Flujo por defecto: Paywall HTTP 402 Stateless
-    const requirement = x402Service.createPaymentRequirement(paper.id, paper.title);
+    const requirement = x402Service.createPaymentRequirement(paper.id, paper.title, amountStroops);
     const requirementBase64 = encodeBase64Json(requirement);
 
     // Cabecera estándar del protocolo
@@ -147,6 +151,7 @@ export class PapersController {
         txHash: body.txHash,
         signerPublicKey: body.signerPublicKey,
         paperId: id,
+        amountStroops: resolvePaperPriceStroops(paper.priceUsdc),
       });
       const accessToken = jwtService.issueAccessToken({
         sub: payment.signerPublicKey,

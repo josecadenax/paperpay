@@ -1,22 +1,26 @@
 import {
-  DEFAULT_PAPER_PRICE_STROOPS,
   STELLAR_NETWORK,
   USDC_TESTNET_CONTRACT,
   X402PaymentRequiredHeader,
   X402PaymentSignatureHeader,
+  parseStroops,
 } from '@paperpay/shared';
 import { config } from '../config';
 import { decodeBase64Json } from '../utils/base64';
 
 export class X402Service {
-  public createPaymentRequirement(paperId: string, title: string): X402PaymentRequiredHeader {
+  public createPaymentRequirement(
+    paperId: string,
+    title: string,
+    amountStroops: string,
+  ): X402PaymentRequiredHeader {
     return {
       accepts: [
         {
           scheme: 'exact',
           network: STELLAR_NETWORK,
           asset: USDC_TESTNET_CONTRACT,
-          amount: DEFAULT_PAPER_PRICE_STROOPS, // '5000000' = 0.50 USDC
+          amount: amountStroops, // precio del artículo en stroops (E2)
           payTo: config.stellarTreasuryPublicKey,
           maxTimeoutSeconds: 300,
           extra: {
@@ -44,7 +48,8 @@ export class X402Service {
 
   public async settlePayment(
     signaturePayload: X402PaymentSignatureHeader,
-    paperId: string
+    paperId: string,
+    amountStroops: string
   ): Promise<{ success: boolean; txHash: string }> {
     if (signaturePayload.scheme !== 'exact' || signaturePayload.network !== STELLAR_NETWORK ||
         !signaturePayload.signature || !signaturePayload.signerPublicKey) {
@@ -63,12 +68,12 @@ export class X402Service {
 
     // Modo 1: SELF_SETTLE (Fallback con cuenta operativa del backend)
     if (config.selfSettle) {
-      return this.selfSettle(signaturePayload, paperId);
+      return this.selfSettle(signaturePayload, paperId, amountStroops);
     }
 
     // Modo 2: Facilitador OpenZeppelin Channels
     try {
-      return await this.settleViaOpenZeppelin(signaturePayload, paperId);
+      return await this.settleViaOpenZeppelin(signaturePayload, paperId, amountStroops);
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : String(err);
       console.warn(`[x402Service] Facilitador de OpenZeppelin falló o no disponible: ${errorMsg}`);
@@ -79,7 +84,8 @@ export class X402Service {
 
   private async settleViaOpenZeppelin(
     payload: X402PaymentSignatureHeader,
-    paperId: string
+    paperId: string,
+    amountStroops: string
   ): Promise<{ success: boolean; txHash: string }> {
     const response = await fetch(config.openZeppelinChannelsUrl, {
       method: 'POST',
@@ -93,7 +99,7 @@ export class X402Service {
         signature: payload.signature,
         signer: payload.signerPublicKey,
         asset: USDC_TESTNET_CONTRACT,
-        amount: DEFAULT_PAPER_PRICE_STROOPS,
+        amount: amountStroops,
         payTo: config.stellarTreasuryPublicKey,
         metadata: { paperId },
       }),
@@ -116,12 +122,13 @@ export class X402Service {
 
   private async selfSettle(
     payload: X402PaymentSignatureHeader,
-    _paperId: string
+    _paperId: string,
+    amountStroops: string
   ): Promise<{ success: boolean; txHash: string }> {
     console.log('[x402Service] Evaluando liquidación en modo SELF_SETTLE...');
-    
+
     const { Transaction, Networks, Horizon } = await import('@stellar/stellar-sdk');
-    
+
     let tx;
     try {
       tx = new Transaction(payload.signature, Networks.TESTNET);
@@ -132,7 +139,9 @@ export class X402Service {
       throw new Error('La wallet firmante no coincide con el origen de la transacción.');
     }
 
-    // Validación de seguridad para MVP: asegurar que la transacción paga a nuestra tesorería, en USDC, y el monto es 0.50
+    // Validación de seguridad para MVP: la transacción paga a nuestra tesorería,
+    // en USDC, al menos el precio del artículo (E2).
+    const priceStroops = BigInt(amountStroops);
     let isValidPayment = false;
     const USDC_ISSUER = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
 
@@ -140,10 +149,10 @@ export class X402Service {
       if (op.type === 'payment' && (!op.source || op.source === payload.signerPublicKey) &&
           op.destination === config.stellarTreasuryPublicKey) {
         // En stellar-sdk, amount viene como string decimal (ej. "0.5000000")
-        const amount = Number(op.amount);
+        const opStroops = parseStroops(op.amount);
         const isUSDC = op.asset && !op.asset.isNative() && op.asset.code === 'USDC' && op.asset.issuer === USDC_ISSUER;
-        
-        if (isUSDC && amount >= 0.5) {
+
+        if (isUSDC && opStroops !== null && opStroops >= priceStroops) {
           isValidPayment = true;
           break;
         }
@@ -151,7 +160,8 @@ export class X402Service {
     }
 
     if (!isValidPayment) {
-      throw new Error('La transacción no contiene un pago válido (0.50 USDC) hacia la tesorería de PaperPay.');
+      const priceUsdc = (Number(priceStroops) / 10_000_000).toFixed(2);
+      throw new Error(`La transacción no contiene un pago válido (${priceUsdc} USDC) hacia la tesorería de PaperPay.`);
     }
 
     const server = new Horizon.Server('https://horizon-testnet.stellar.org');

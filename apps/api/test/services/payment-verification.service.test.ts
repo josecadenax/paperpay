@@ -9,6 +9,7 @@ const treasury = 'GTREASURY';
 const signer = 'GCLIENT';
 const paperId = 'autonomous-ai-micropayments';
 const txHash = 'a'.repeat(64);
+const amountStroops = '5000000';
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -42,11 +43,11 @@ describe('PaymentVerificationService', () => {
       .mockResolvedValueOnce(json(validOperations()));
 
     try {
-      await expect(service.verifyByHash({ txHash, signerPublicKey: signer, paperId })).resolves.toEqual({
-        txHash, signerPublicKey: signer, paperId,
+      await expect(service.verifyByHash({ txHash, signerPublicKey: signer, paperId, amountStroops })).resolves.toEqual({
+        txHash, signerPublicKey: signer, paperId, amountStroops,
       });
-      await expect(service.verifyByHash({ txHash, signerPublicKey: signer, paperId })).resolves.toEqual({
-        txHash, signerPublicKey: signer, paperId,
+      await expect(service.verifyByHash({ txHash, signerPublicKey: signer, paperId, amountStroops })).resolves.toEqual({
+        txHash, signerPublicKey: signer, paperId, amountStroops,
       });
       expect(fetchMock).toHaveBeenCalledTimes(2);
     } finally {
@@ -65,7 +66,7 @@ describe('PaymentVerificationService', () => {
       .mockResolvedValueOnce(json(operations));
 
     try {
-      await expect(service.verifyByHash({ txHash, signerPublicKey: signer, paperId }))
+      await expect(service.verifyByHash({ txHash, signerPublicKey: signer, paperId, amountStroops }))
         .rejects.toMatchObject<Partial<PaymentVerificationError>>({ status: 402 });
     } finally {
       config.stellarTreasuryPublicKey = previousTreasury;
@@ -81,8 +82,8 @@ describe('PaymentVerificationService', () => {
       .mockResolvedValueOnce(json(validOperations()));
 
     try {
-      await service.verifyByHash({ txHash, signerPublicKey: signer, paperId });
-      await expect(service.verifyByHash({ txHash, signerPublicKey: signer, paperId: 'another-paper' }))
+      await service.verifyByHash({ txHash, signerPublicKey: signer, paperId, amountStroops });
+      await expect(service.verifyByHash({ txHash, signerPublicKey: signer, paperId: 'another-paper', amountStroops }))
         .rejects.toMatchObject<Partial<PaymentVerificationError>>({ status: 409 });
     } finally {
       config.stellarTreasuryPublicKey = previousTreasury;
@@ -94,7 +95,7 @@ describe('PaymentVerificationService', () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new DOMException('Timed out', 'TimeoutError'));
 
-    await expect(service.verifyByHash({ txHash, signerPublicKey: signer, paperId }))
+    await expect(service.verifyByHash({ txHash, signerPublicKey: signer, paperId, amountStroops }))
       .rejects.toMatchObject<Partial<PaymentVerificationError>>({ status: 502 });
     expect(timeout).toHaveBeenCalledWith(8000);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -105,7 +106,7 @@ describe('PaymentVerificationService', () => {
     const service = new PaymentVerificationService();
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('not JSON', { status: 200 }));
 
-    await expect(service.verifyByHash({ txHash, signerPublicKey: signer, paperId }))
+    await expect(service.verifyByHash({ txHash, signerPublicKey: signer, paperId, amountStroops }))
       .rejects.toMatchObject<Partial<PaymentVerificationError>>({ status: 502 });
   });
 });
