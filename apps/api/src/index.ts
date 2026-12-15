@@ -8,7 +8,8 @@ if (config.nodeEnv === 'production' &&
   throw new Error('Producción requiere JWT_SECRET seguro, tesorería Stellar válida y API key del facilitador si aplica.');
 }
 
-const port = config.port;
-export const server = app.listen(port, () => {
-  console.log(`PaperPay API escuchando en el puerto ${port}; modo ${config.selfSettle ? 'SELF_SETTLE' : 'FACILITATOR'}.`);
-});
+const { port, host } = config;
+const onListening = () => {
+  console.log(`PaperPay API escuchando en ${host || 'todas las interfaces'}:${port}; modo ${config.selfSettle ? 'SELF_SETTLE' : 'FACILITATOR'}.`);
+};
+export const server = host ? app.listen(port, host, onListening) : app.listen(port, onListening);

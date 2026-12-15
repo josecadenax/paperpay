@@ -30,9 +30,9 @@ Las cabeceras `payment-required`, `payment-signature` y `payment-response` sigue
 | Parte | Dónde | Cómo |
 | --- | --- | --- |
 | Frontend | Vercel ([paperpay.press](https://paperpay.press/)) | Workflow `deploy-web-vercel.yml` en cada push a `main` que toque `apps/web`, `packages/shared` o dependencias. Los PR generan preview. |
-| API | Railway | Workflow `deploy-api-railway.yml` en cada push a `main` que toque `apps/api`, `packages/shared` o dependencias. Corre las pruebas antes de desplegar. |
+| API | VPS con systemd + Caddy ([paperpay-api.blockchains.tf](https://paperpay-api.blockchains.tf/api/health)), hosting interino | Manual con `scripts/deploy-vps.sh`: corre las pruebas, sube el release y vuelve al anterior si `/api/health` falla. Guía en [deploy/vps/README.md](deploy/vps/README.md). El despliegue automático está pendiente (#71). |
 
-Ambos usan secretos del repositorio (`VERCEL_TOKEN`, `RAILWAY_API_TOKEN`); los IDs de proyecto que aparecen en los workflows no son secretos.
+El workflow `ci-api.yml` corre las pruebas y compila la API en cada PR y en cada push a `main` que toque `apps/api`, `packages/shared` o dependencias. El de Vercel usa el secreto `VERCEL_TOKEN`; los IDs de proyecto que aparecen en él no son secretos.
 
 ## Requisitos y arranque local
 
