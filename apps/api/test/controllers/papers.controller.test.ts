@@ -7,6 +7,7 @@ import { PaperFull } from '@paperpay/shared';
 import { paymentVerificationService } from '../../src/services/payment-verification.service';
 import { decodeBase64Json, encodeBase64Json } from '../../src/utils/base64';
 import { jwtService } from '../../src/services/jwt.service';
+import { getPaymentStore } from '../../src/store/payments.store';
 import {
   X402PaymentRequiredHeader,
   X402PaymentResponseHeader,
@@ -105,6 +106,87 @@ describe('Papers Controller & x402 Endpoints', () => {
       expect(res.body.accessToken).toBeDefined();
       expect(res.body.txHash).toBe(paymentResponse.txHash);
       settlement.mockRestore();
+    });
+
+    it('guarda en el almacén durable el pago liquidado por x402 (#66)', async () => {
+      const txHash = 'c'.repeat(64);
+      const payer = 'GB6XTESTLECTORUNAMWALLET402DEMO1234567890';
+      const settlement = vi.spyOn(x402Service, 'settlePayment').mockResolvedValueOnce({ success: true, txHash });
+      const signaturePayload: X402PaymentSignatureHeader = {
+        scheme: 'exact',
+        network: 'stellar:testnet',
+        signerPublicKey: payer,
+        signature: 'mock_soroban_authorization_entry_xdr',
+      };
+
+      try {
+        const res = await request(app)
+          .get(`/api/papers/${targetPaperId}`)
+          .set('payment-signature', encodeBase64Json(signaturePayload));
+
+        expect(res.status).toBe(200);
+        expect(getPaymentStore().get(txHash)).toMatchObject({
+          txHash, paperId: targetPaperId, payer, amountStroops: '5000000', method: 'x402',
+        });
+      } finally {
+        settlement.mockRestore();
+      }
+    });
+
+    it('guarda el precio del artículo liquidado por x402, no el precio por defecto (E2)', async () => {
+      const txHash = 'e'.repeat(64);
+      const paper = papersService.getPaperById(targetPaperId);
+      if (!paper) throw new Error(`Falta el artículo de prueba ${targetPaperId}`);
+      const pricedPaper = vi.spyOn(papersService, 'getPaperById').mockReturnValue({ ...paper, priceUsdc: 0.75 });
+      const settlement = vi.spyOn(x402Service, 'settlePayment').mockResolvedValueOnce({ success: true, txHash });
+      const signaturePayload: X402PaymentSignatureHeader = {
+        scheme: 'exact',
+        network: 'stellar:testnet',
+        signerPublicKey: 'GB6XTESTLECTORUNAMWALLET402DEMO1234567890',
+        signature: 'mock_soroban_authorization_entry_xdr',
+      };
+
+      try {
+        const res = await request(app)
+          .get(`/api/papers/${targetPaperId}`)
+          .set('payment-signature', encodeBase64Json(signaturePayload));
+
+        expect(res.status).toBe(200);
+        expect(settlement).toHaveBeenCalledWith(expect.anything(), targetPaperId, '7500000');
+        expect(getPaymentStore().get(txHash)?.amountStroops).toBe('7500000');
+      } finally {
+        settlement.mockRestore();
+        pricedPaper.mockRestore();
+      }
+    });
+
+    it('entrega el artículo aunque el almacén falle después de liquidar', async () => {
+      const txHash = 'd'.repeat(64);
+      const settlement = vi.spyOn(x402Service, 'settlePayment').mockResolvedValueOnce({ success: true, txHash });
+      const save = vi.spyOn(getPaymentStore(), 'save').mockImplementationOnce(() => {
+        throw new Error('disco lleno');
+      });
+      const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const signaturePayload: X402PaymentSignatureHeader = {
+        scheme: 'exact',
+        network: 'stellar:testnet',
+        signerPublicKey: 'GB6XTESTLECTORUNAMWALLET402DEMO1234567890',
+        signature: 'mock_soroban_authorization_entry_xdr',
+      };
+
+      try {
+        const res = await request(app)
+          .get(`/api/papers/${targetPaperId}`)
+          .set('payment-signature', encodeBase64Json(signaturePayload));
+
+        expect(res.status).toBe(200);
+        expect(res.body.paper.fullContentMarkdown).toBeDefined();
+        expect(errorLog).toHaveBeenCalledWith(expect.stringContaining(txHash), expect.any(Error));
+      } finally {
+        settlement.mockRestore();
+        save.mockRestore();
+        errorLog.mockRestore();
+      }
     });
 
     it('should return 402 with error message if payment-signature is malformed', async () => {

@@ -12,6 +12,7 @@ import { jwtService } from '../services/jwt.service';
 import { papersService } from '../services/papers.service';
 import { x402Service } from '../services/x402.service';
 import { paymentVerificationService, PaymentVerificationError } from '../services/payment-verification.service';
+import { getPaymentStore } from '../store/payments.store';
 import { decodeBase64Json, encodeBase64Json } from '../utils/base64';
 
 export class PapersController {
@@ -68,6 +69,8 @@ export class PapersController {
         const settlement = await x402Service.settlePayment(signaturePayload, id, amountStroops);
 
         if (settlement.success) {
+          this.recordSettlement(settlement.txHash, id, signaturePayload.signerPublicKey, amountStroops);
+
           // Generar token JWT de acceso por 24 horas
           const accessToken = jwtService.issueAccessToken({
             sub: signaturePayload.signerPublicKey,
@@ -118,6 +121,25 @@ export class PapersController {
     res.status(402).json({
       preview,
     });
+  }
+
+  /**
+   * Guarda en el almacén durable un pago que la API ya liquidó en la red (#66).
+   * El dinero ya se movió: si el almacén falla, el lector igual recibe su
+   * artículo y el error queda en el log para reconciliarlo a mano.
+   */
+  private recordSettlement(txHash: string, paperId: string, payer: string, amountStroops: string): void {
+    try {
+      getPaymentStore().save({
+        txHash,
+        paperId,
+        payer,
+        amountStroops,
+        method: 'x402',
+      });
+    } catch (err: unknown) {
+      console.error(`[PapersController] Pago ${txHash} liquidado pero no guardado en el almacén:`, err);
+    }
   }
 
   public async verifyPaperByHash(req: Request, res: Response): Promise<void> {
