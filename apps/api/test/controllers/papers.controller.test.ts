@@ -259,5 +259,16 @@ describe('Papers Controller & x402 Endpoints', () => {
     it('clamps a price below the minimum up to 0.05 USDC', async () => {
       expect(await amountFor(0.01)).toBe('500000');
     });
+
+    it('shows the clamped price in the preview, matching what is charged', () => {
+      const store = (papersService as unknown as { papers: Map<string, PaperFull> }).papers;
+      store.set('e2-preview-clamp', paperWithPrice(5));
+      try {
+        const preview = papersService.getPaperPreviewById('e2-preview-clamp');
+        expect(preview?.priceUsdc).toBe(2.0);
+      } finally {
+        store.delete('e2-preview-clamp');
+      }
+    });
   });
 });

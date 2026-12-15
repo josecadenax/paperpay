@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { PaperFull, PaperPreview } from '@paperpay/shared';
+import { PaperFull, PaperPreview, resolvePaperPriceUsdc } from '@paperpay/shared';
 
 export class PapersService {
   private papers: Map<string, PaperFull> = new Map();
@@ -50,7 +50,7 @@ export class PapersService {
       publishedDate: paper.publishedDate,
       publisher: paper.publisher,
       doi: paper.doi,
-      priceUsdc: paper.priceUsdc,
+      priceUsdc: resolvePaperPriceUsdc(paper.priceUsdc),
       previewSnippet: paper.previewSnippet,
       discipline: paper.discipline,
     };
