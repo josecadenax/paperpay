@@ -12,7 +12,7 @@ import { PaywallError } from '@/lib/errors'
 import type { PaperFull, PaperPreview, PaywallErrorCode, TxReceipt } from '@/lib/types'
 import { clearAccess, isAccessValid, readAccess, writeAccess } from './accessStore'
 import type { Backend, PaperResult } from './backend'
-import { buildPaymentXdr } from './stellarPayment'
+import { buildPaymentXdr, buildSplitterPaymentXdr } from './stellarPayment'
 import { isFreighter, signTxXdr } from './wallet'
 
 // Vacío = mismo dominio: next.config.ts reenvía /api/* al backend (API_PROXY_TARGET).
@@ -108,8 +108,12 @@ export const apiBackend: Backend = {
 
     let signaturePayload: string
     if (isFreighter()) {
-      // Real: construir el pago de USDC, firmarlo con Freighter (el backend lo envía).
-      const unsignedXdr = await buildPaymentXdr(address, { payTo: terms.payTo, amountStroops: terms.amount })
+      // Real: construir el pago y firmarlo con Freighter (el backend lo envía). Si la API
+      // ofrece el contrato de reparto, se paga por él; si no, con el pago directo de siempre.
+      const splitter = terms.extra?.splitter
+      const unsignedXdr = splitter
+        ? await buildSplitterPaymentXdr(address, { paperId: id, amountStroops: terms.amount, splitter })
+        : await buildPaymentXdr(address, { payTo: terms.payTo, amountStroops: terms.amount })
       signaturePayload = await signTxXdr(unsignedXdr, address) // abre la ventana de Freighter
       onSigned()
     } else {
