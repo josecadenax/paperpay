@@ -11,12 +11,20 @@ export interface PaperPreview {
   priceUsdc: number;
   previewSnippet: string;
   discipline?: string;
+  /**
+   * Dirección Stellar (G...) que cobra el 98% del artículo. La API la resuelve
+   * desde el autor del artículo (tabla `authors`); no se guarda por artículo.
+   * Si el artículo no tiene autor asignado aún, cae a la tesorería por defecto.
+   */
+  publisherWallet: string;
 }
 
 export interface PaperFull extends PaperPreview {
   fullContentMarkdown: string;
   pdfDownloadUrl?: string;
   references: string[];
+  /** Autor dueño del artículo (referencia a la tabla `authors`). Interno. */
+  authorId?: string;
 }
 
 export interface X402PaymentRequirement {

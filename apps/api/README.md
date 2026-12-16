@@ -61,6 +61,12 @@ La API guarda los pagos en SQLite con `node:sqlite`, el módulo que trae Node (s
 
 Hoy guarda los pagos verificados por hash (Pollar) y los liquidados por x402 (Freighter). Es una sola instancia: para escalar a varias hace falta otro almacén.
 
+## Autores y wallet de cobro
+
+Cada artículo cobra a la wallet de su autor o editorial (el 98% del reparto). Esa wallet vive una sola vez en la tabla `authors` (`id`, `wallet`, `display_name`); el artículo la referencia por `authorId`, no la copia. La API resuelve la dirección y la expone como `publisherWallet` en la respuesta del artículo. Un artículo sin autor asignado cae a la tesorería por defecto, de modo que `publisherWallet` siempre trae una dirección válida.
+
+Los autores del piloto se siembran al arrancar desde `data/authors.json` (idempotente: un `id` ya presente se actualiza, no se duplica). Las wallets de ese archivo son provisionales (apuntan a la tesorería) hasta tener las reales.
+
 ## Modos de liquidación
 
 Por defecto la API intenta enviar la firma al URL configurado en `OPENZEPPELIN_CHANNELS_URL`. Exige una respuesta con `success: true` y un hash de 64 caracteres hexadecimales. **Ese contrato de integración no se ha probado con un pago real**; confirmar el formato y el endpoint del facilitador antes de usarlo.

@@ -2,6 +2,7 @@ import app from './app';
 import { config } from './config';
 import { StrKey } from '@stellar/stellar-sdk';
 import { getDatabase } from './store/database';
+import { seedAuthors } from './store/authors.seed';
 
 if (config.nodeEnv === 'production' &&
     (config.jwtSecret.length < 32 || !StrKey.isValidEd25519PublicKey(config.stellarTreasuryPublicKey) ||
@@ -11,6 +12,8 @@ if (config.nodeEnv === 'production' &&
 
 // Abrir la base al arrancar: una ruta mal configurada falla aquí y no en el primer pago.
 getDatabase();
+// Sembrar los autores del piloto (idempotente); de aquí sale la wallet de cobro.
+seedAuthors();
 
 const { port, host } = config;
 const onListening = () => {

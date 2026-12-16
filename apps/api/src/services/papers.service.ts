@@ -1,11 +1,16 @@
 import fs from 'fs';
 import path from 'path';
 import { PaperFull, PaperPreview, resolvePaperPriceUsdc } from '@paperpay/shared';
+import { config } from '../config';
+import { AuthorStore, getAuthorStore } from '../store/authors.store';
+
+/** Artículo tal como vive en el catálogo: todo menos la wallet, que se resuelve. */
+type StoredPaper = Omit<PaperFull, 'publisherWallet'>;
 
 export class PapersService {
-  private papers: Map<string, PaperFull> = new Map();
+  private papers: Map<string, StoredPaper> = new Map();
 
-  constructor() {
+  constructor(private readonly authorStoreOverride?: AuthorStore) {
     this.loadCatalog();
   }
 
@@ -18,7 +23,7 @@ export class PapersService {
 
     try {
       const rawData = fs.readFileSync(catalogPath, 'utf-8');
-      const papersList: PaperFull[] = JSON.parse(rawData);
+      const papersList = JSON.parse(rawData) as StoredPaper[];
       for (const paper of papersList) {
         this.papers.set(paper.id, paper);
       }
@@ -29,11 +34,12 @@ export class PapersService {
   }
 
   public getAllPreviews(): PaperPreview[] {
-    return Array.from(this.papers.values()).map(this.toPreview);
+    return Array.from(this.papers.values()).map((paper) => this.toPreview(paper));
   }
 
   public getPaperById(id: string): PaperFull | null {
-    return this.papers.get(id) || null;
+    const paper = this.papers.get(id);
+    return paper ? this.toFull(paper) : null;
   }
 
   public getPaperPreviewById(id: string): PaperPreview | null {
@@ -41,7 +47,19 @@ export class PapersService {
     return paper ? this.toPreview(paper) : null;
   }
 
-  private toPreview(paper: PaperFull): PaperPreview {
+  /**
+   * Wallet que cobra el 98% del artículo. Sale del autor dueño (tabla `authors`);
+   * si el artículo no tiene autor asignado, cae a la tesorería por defecto, de
+   * modo que la respuesta siempre trae una dirección válida.
+   */
+  private resolvePublisherWallet(paper: StoredPaper): string {
+    const fallback = config.stellarTreasuryPublicKey;
+    if (!paper.authorId) return fallback;
+    const authors = this.authorStoreOverride ?? getAuthorStore();
+    return authors.get(paper.authorId)?.wallet ?? fallback;
+  }
+
+  private toPreview(paper: StoredPaper): PaperPreview {
     return {
       id: paper.id,
       title: paper.title,
@@ -53,6 +71,17 @@ export class PapersService {
       priceUsdc: resolvePaperPriceUsdc(paper.priceUsdc),
       previewSnippet: paper.previewSnippet,
       discipline: paper.discipline,
+      publisherWallet: this.resolvePublisherWallet(paper),
+    };
+  }
+
+  private toFull(paper: StoredPaper): PaperFull {
+    return {
+      ...this.toPreview(paper),
+      fullContentMarkdown: paper.fullContentMarkdown,
+      pdfDownloadUrl: paper.pdfDownloadUrl,
+      references: paper.references,
+      authorId: paper.authorId,
     };
   }
 }

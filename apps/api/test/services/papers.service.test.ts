@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { papersService } from '../../src/services/papers.service';
+import type { PaperFull } from '@paperpay/shared';
+import { config } from '../../src/config';
+import { papersService, PapersService } from '../../src/services/papers.service';
+import { AuthorStore } from '../../src/store/authors.store';
+import { openDatabase } from '../../src/store/database';
 
 describe('PapersService', () => {
   it('should load all papers in the catalog', () => {
@@ -40,5 +44,39 @@ describe('PapersService', () => {
   it('should return null preview for non-existent paper ID', () => {
     const preview = papersService.getPaperPreviewById('non-existent-paper-id-xyz');
     expect(preview).toBeNull();
+  });
+});
+
+const AUTHOR_WALLET = 'GAB2NXBPZMJEPZPXMAAEZDJA7SB6ZQRHTT2KF4Z7LMOEAJKSP4JBCWRV';
+
+/** PapersService con un almacén de autores propio y un artículo inyectado a mano. */
+function serviceWithPaper(paper: Partial<PaperFull> & { id: string }): {
+  service: PapersService;
+  authors: AuthorStore;
+} {
+  const authors = new AuthorStore(openDatabase(':memory:'));
+  const service = new PapersService(authors);
+  const store = (service as unknown as { papers: Map<string, unknown> }).papers;
+  store.set(paper.id, paper);
+  return { service, authors };
+}
+
+describe('PapersService · publisherWallet (E5)', () => {
+  it("resolves the author's wallet when the paper has an author", () => {
+    const { service, authors } = serviceWithPaper({ id: 'p1', priceUsdc: 0.5, authorId: 'etzel' });
+    authors.upsert({ id: 'etzel', wallet: AUTHOR_WALLET, displayName: 'Etzel' });
+
+    expect(service.getPaperPreviewById('p1')?.publisherWallet).toBe(AUTHOR_WALLET);
+    expect(service.getPaperById('p1')?.publisherWallet).toBe(AUTHOR_WALLET);
+  });
+
+  it('falls back to the treasury when the author id is unknown', () => {
+    const { service } = serviceWithPaper({ id: 'p2', priceUsdc: 0.5, authorId: 'ghost' });
+    expect(service.getPaperPreviewById('p2')?.publisherWallet).toBe(config.stellarTreasuryPublicKey);
+  });
+
+  it('falls back to the treasury when the paper has no author', () => {
+    const { service } = serviceWithPaper({ id: 'p3', priceUsdc: 0.5 });
+    expect(service.getPaperPreviewById('p3')?.publisherWallet).toBe(config.stellarTreasuryPublicKey);
   });
 });
