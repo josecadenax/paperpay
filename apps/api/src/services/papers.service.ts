@@ -4,8 +4,12 @@ import { PaperFull, PaperPreview, resolvePaperPriceUsdc } from '@paperpay/shared
 import { config } from '../config';
 import { AuthorStore, getAuthorStore } from '../store/authors.store';
 
-/** Artículo tal como vive en el catálogo: todo menos la wallet, que se resuelve. */
-type StoredPaper = Omit<PaperFull, 'publisherWallet'>;
+/**
+ * Artículo tal como vive en el catálogo: todo menos la wallet (que se resuelve),
+ * más `authorId`, que es interno y no sale en la respuesta: solo sirve para resolver
+ * la wallet de cobro desde la tabla `authors`.
+ */
+type StoredPaper = Omit<PaperFull, 'publisherWallet'> & { authorId?: string };
 
 export class PapersService {
   private papers: Map<string, StoredPaper> = new Map();
@@ -76,12 +80,12 @@ export class PapersService {
   }
 
   private toFull(paper: StoredPaper): PaperFull {
+    // `authorId` es interno: no se expone. La respuesta trae solo `publisherWallet`.
     return {
       ...this.toPreview(paper),
       fullContentMarkdown: paper.fullContentMarkdown,
       pdfDownloadUrl: paper.pdfDownloadUrl,
       references: paper.references,
-      authorId: paper.authorId,
     };
   }
 }

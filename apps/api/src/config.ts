@@ -1,4 +1,4 @@
-import { STELLAR_RPC_URL } from '@paperpay/shared';
+import { AUTH_HOME_DOMAIN, STELLAR_RPC_URL } from '@paperpay/shared';
 import dotenv from 'dotenv';
 import path from 'path';
 
@@ -23,6 +23,14 @@ export interface AppConfig {
    * tesorería de siempre. Con valor, el 402 ofrece el contrato y la API lo liquida.
    */
   splitterContractId: string;
+  /**
+   * Llave secreta (S...) del servidor para firmar los retos SEP-10 del login de
+   * autor (#77). Vacía: se genera una efímera al arrancar (solo para desarrollo;
+   * los retos no sobreviven a un reinicio). En producción se fija una estable.
+   */
+  sep10ServerSecret: string;
+  /** Dominio del servicio de autenticación SEP-10 (homeDomain/webAuthDomain). */
+  authDomain: string;
   paymentVerificationMaxAgeSeconds: number;
   jwtSecret: string;
   corsOrigins: string[];
@@ -44,6 +52,8 @@ export const config: AppConfig = {
   horizonUrl: process.env.STELLAR_HORIZON_URL || 'https://horizon-testnet.stellar.org',
   rpcUrl: process.env.STELLAR_RPC_URL?.trim() || STELLAR_RPC_URL,
   splitterContractId: process.env.SPLITTER_CONTRACT_ID?.trim() || '',
+  sep10ServerSecret: process.env.SEP10_SERVER_SECRET?.trim() || '',
+  authDomain: process.env.AUTH_DOMAIN?.trim() || AUTH_HOME_DOMAIN,
   paymentVerificationMaxAgeSeconds: parseInt(process.env.PAYMENT_VERIFICATION_MAX_AGE_SECONDS || '300', 10),
   jwtSecret: process.env.JWT_SECRET || 'paperpay_hackathon_goya_2026_default_secret_key',
   corsOrigins: process.env.CORS_ORIGINS

@@ -38,4 +38,24 @@ describe('JwtService', () => {
     const claims = jwtService.verifyAccessToken('not-a-valid-jwt-token');
     expect(claims).toBeNull();
   });
+
+  // Identidad del autor (E5, #77): token con audiencia aparte.
+  const authorWallet = 'GAB2NXBPZMJEPZPXMAAEZDJA7SB6ZQRHTT2KF4Z7LMOEAJKSP4JBCWRV';
+
+  it('issues and verifies an author token with the author audience', () => {
+    const token = jwtService.issueAuthorToken({ sub: authorWallet });
+    const claims = jwtService.verifyAuthorToken(token);
+    expect(claims?.sub).toBe(authorWallet);
+    expect(claims?.aud).toBe('author');
+  });
+
+  it('does not accept an author token as a reading token', () => {
+    const authorToken = jwtService.issueAuthorToken({ sub: authorWallet });
+    expect(jwtService.verifyAccessToken(authorToken)).toBeNull();
+  });
+
+  it('does not accept a reading token as an author token', () => {
+    const readingToken = jwtService.issueAccessToken(samplePayload);
+    expect(jwtService.verifyAuthorToken(readingToken)).toBeNull();
+  });
 });
