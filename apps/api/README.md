@@ -53,7 +53,13 @@ Pollar firma y envía la transacción desde su propia wallet. Después, el front
 
 La API consulta Horizon y exige que la transacción haya tenido éxito, sea reciente (300 segundos por defecto), pertenezca al firmante y contenga un pago exacto de 0.50 USDC Testnet a la tesorería configurada. Un mismo hash puede reintentarse para el mismo artículo y firmante, de modo que una respuesta de red perdida no obliga a pagar de nuevo; no puede desbloquear otro artículo.
 
-La protección contra repetición se conserva solo en memoria porque la API aún no tiene una base de datos. Un reinicio o varias instancias pierden ese registro. Antes de producción debe sustituirse por un almacén persistente con una restricción única sobre el hash.
+Cada pago verificado se guarda en el almacén durable (ver abajo) con el hash como llave única, junto con la wallet, el artículo, el monto y el método. Un reinicio no lo borra: el mismo hash sigue dando acceso al mismo artículo y firmante, y sigue rechazado para otro artículo u otra wallet.
+
+## Almacén durable
+
+La API guarda los pagos en SQLite con `node:sqlite`, el módulo que trae Node (sin dependencias nuevas; pide Node 22.13 o superior). El archivo sale de `DATABASE_PATH`: por defecto `apps/api/.data/paperpay.db` en desarrollo y `:memory:` en las pruebas. La API lo abre al arrancar y aplica las migraciones pendientes (`src/store/database.ts`). Una migración publicada no se edita: los cambios van en una nueva al final.
+
+Hoy guarda los pagos verificados por hash (Pollar) y los liquidados por x402 (Freighter). Es una sola instancia: para escalar a varias hace falta otro almacén.
 
 ## Modos de liquidación
 

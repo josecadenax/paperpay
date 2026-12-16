@@ -11,6 +11,10 @@ After=network-online.target
 DynamicUser=yes
 EnvironmentFile=/etc/paperpay/api.env
 Environment=HOST=127.0.0.1 PORT=8110 NODE_ENV=production
+# Almacén durable de pagos (#66). systemd crea el directorio y lo conserva entre
+# reinicios y despliegues; con DynamicUser vive en /var/lib/private/paperpay.
+StateDirectory=paperpay
+Environment=DATABASE_PATH=/var/lib/paperpay/paperpay.db
 ExecStart=/opt/node/bin/node /opt/paperpay/api/dist/index.js
 Restart=on-failure
 RestartSec=10

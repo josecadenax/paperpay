@@ -56,5 +56,10 @@ sudo systemctl restart paperpay-api
 
 ## Límites conocidos
 
-- Los hashes de pago ya verificados (anti-replay de Pollar) viven en memoria: se pierden en cada reinicio o despliegue (#56).
-- Una sola instancia. Para escalar hace falta un almacén compartido.
+- Una sola instancia: el almacén SQLite vive en el disco de la VPS.
+- Sin respaldo automático de la base todavía.
+- Rollback: el código viejo no abre una base que ya tiene migraciones más nuevas (se niega a arrancar). Antes de volver a una versión anterior, revisa si el despliegue agregó migraciones.
+
+## Base de datos
+
+Los pagos verificados (#66) viven en `/var/lib/paperpay/paperpay.db`. La unidad declara `StateDirectory=paperpay` y fija `DATABASE_PATH`; como usa `DynamicUser`, el archivo real está en `/var/lib/private/paperpay/` y lo conserva systemd entre reinicios y despliegues. Requiere Node 22.13 o superior (la VPS usa Node 24).
