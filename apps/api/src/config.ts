@@ -1,3 +1,4 @@
+import { STELLAR_RPC_URL } from '@paperpay/shared';
 import dotenv from 'dotenv';
 import path from 'path';
 
@@ -15,6 +16,13 @@ export interface AppConfig {
   openZeppelinChannelsUrl: string;
   openZeppelinApiKey: string;
   horizonUrl: string;
+  /** RPC de Soroban: simula y envía las llamadas al contrato de reparto. */
+  rpcUrl: string;
+  /**
+   * Contrato de reparto 98/2 (#75). Vacío: se cobra con el pago directo a la
+   * tesorería de siempre. Con valor, el 402 ofrece el contrato y la API lo liquida.
+   */
+  splitterContractId: string;
   paymentVerificationMaxAgeSeconds: number;
   jwtSecret: string;
   corsOrigins: string[];
@@ -34,6 +42,8 @@ export const config: AppConfig = {
   openZeppelinChannelsUrl: process.env.OPENZEPPELIN_CHANNELS_URL || 'https://channels.openzeppelin.com/x402/testnet',
   openZeppelinApiKey: process.env.OPENZEPPELIN_API_KEY || 'demo_key',
   horizonUrl: process.env.STELLAR_HORIZON_URL || 'https://horizon-testnet.stellar.org',
+  rpcUrl: process.env.STELLAR_RPC_URL?.trim() || STELLAR_RPC_URL,
+  splitterContractId: process.env.SPLITTER_CONTRACT_ID?.trim() || '',
   paymentVerificationMaxAgeSeconds: parseInt(process.env.PAYMENT_VERIFICATION_MAX_AGE_SECONDS || '300', 10),
   jwtSecret: process.env.JWT_SECRET || 'paperpay_hackathon_goya_2026_default_secret_key',
   corsOrigins: process.env.CORS_ORIGINS
