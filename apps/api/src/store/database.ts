@@ -20,6 +20,16 @@ const MIGRATIONS: readonly string[] = [
      created_at     TEXT NOT NULL
    ) STRICT;
    CREATE INDEX payments_by_payer_paper ON payments (payer, paper_id);`,
+
+  // 2 · Autores/editoriales (E5, #77). La wallet de cobro (la que recibe el 98%
+  // en el contrato) vive aquí UNA sola vez. Los artículos la referencian por
+  // author_id, no la copian: identidad del autor = su wallet.
+  `CREATE TABLE authors (
+     id            TEXT PRIMARY KEY,
+     wallet        TEXT NOT NULL,
+     display_name  TEXT NOT NULL,
+     created_at    TEXT NOT NULL
+   ) STRICT;`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
