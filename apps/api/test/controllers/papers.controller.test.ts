@@ -152,7 +152,7 @@ describe('Papers Controller & x402 Endpoints', () => {
           .set('payment-signature', encodeBase64Json(signaturePayload));
 
         expect(res.status).toBe(200);
-        expect(settlement).toHaveBeenCalledWith(expect.anything(), targetPaperId, '7500000');
+        expect(settlement).toHaveBeenCalledWith(expect.anything(), targetPaperId, '7500000', expect.any(String));
         expect(getPaymentStore().get(txHash)?.amountStroops).toBe('7500000');
       } finally {
         settlement.mockRestore();

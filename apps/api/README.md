@@ -75,6 +75,18 @@ Por defecto la API intenta enviar la firma al URL configurado en `OPENZEPPELIN_C
 
 El backend desplegado respondió `mode: SELF_SETTLE` el 25 de septiembre de 2026. La tesorería anunciada tenía 12 pagos confirmados de 0.50 USDC en Horizon; consulta [QA](../../docs/QA.md). Esto verifica transferencias reales en Testnet por la ruta compatible con el frontend Freighter, pero el ledger no demuestra por sí solo el desbloqueo de un artículo ni el reingreso con JWT. El lector paga la comisión de red en este modo.
 
+### Pago por el contrato de reparto (#75)
+
+Con `SPLITTER_CONTRACT_ID` configurado, el 402 agrega `extra.splitter` con el contrato y la `publisherWallet` del artículo, y el lector paga con una llamada a `pay(payer, paper_id, publisher, amount)` en vez de un pago directo. El contrato mueve el USDC del lector en la misma transacción: 98% a la editorial y 2% a la tesorería. Además emite el evento `paid` con el id del artículo, así que el pago queda ligado al artículo en la red.
+
+**Antes de enviar,** la API comprueba que el sobre tenga una sola llamada, a `pay` de ese contrato, y que coincidan el lector firmante, el artículo, la editorial y el precio exacto. Si algo no coincide, no se envía nada.
+
+**Después,** lo envía por el RPC de Soroban (`STELLAR_RPC_URL`) y confirma en Horizon dos cosas: que la transacción salió bien y que el contrato movió exactamente el precio, solo a la editorial y a la tesorería. Recién entonces entrega el artículo y guarda el pago en el almacén. Horizon se usa porque stellar-sdk 13 no lee la respuesta de `getTransaction` del protocolo actual de la red.
+
+Sin `SPLITTER_CONTRACT_ID` todo sigue como antes. El pago directo a la tesorería se sigue aceptando en los dos casos, y Pollar no cambia.
+
+`pnpm --filter @paperpay/api test:splitter` hace un pago real de punta a punta en Testnet contra una API levantada en el mismo proceso (ver el encabezado del script).
+
 `DEMO_PAYMENTS=true` acepta las firmas de prueba `unsigned-demo-signature`, `mock_*` y `demo_*`, y emite un hash `mock_tx_*` y JWT sin transferir fondos. Funciona solo con `NODE_ENV` distinto de `production`. Déjalo en `false` salvo para una demo local. Sin este modo, una firma de prueba recibe `402`.
 
 En producción son obligatorios un `JWT_SECRET` aleatorio de al menos 32 caracteres (no uses valores de ejemplo: el repositorio es público), una `STELLAR_TREASURY_PUBLIC_KEY` válida y `OPENZEPPELIN_API_KEY` si se usa el facilitador. El ejemplo de `.env` usa una clave de tesorería ficticia. `generate:treasury` crea y fondea una cuenta de Testnet con Friendbot, pero no obtiene USDC ni verifica pagos.

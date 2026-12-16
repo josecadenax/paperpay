@@ -1,5 +1,27 @@
 # Estado de QA
 
+## Pago por el contrato de reparto (#75), 16 de diciembre de 2026
+
+**Comprobado:**
+
+- `pnpm test`: 90 pruebas de la API. Las nuevas cubren:
+  - el 402 con y sin contrato;
+  - la liquidación de `pay` con la confirmación en Horizon;
+  - el caso en que la editorial es la tesorería;
+  - los rechazos sin enviar nada a la red: otro contrato, otra función, otro artículo, otra editorial, monto menor, otro pagador u otra wallet firmante;
+  - los rechazos después de enviar: la red no acepta, la transacción falla, el contrato mueve fondos a otra cuenta o no cobra el precio exacto.
+- `pnpm --filter @paperpay/api test:splitter`: pago real en Testnet contra una API local con el contrato `CDE74TBP…GENIN`, transacción `cd0c69c23abfbdf9a7743e240895ab0193b034d2d5aeeb3edf9906981a967caa`.
+  - 402 con el contrato, `pay` simulado y firmado, y 200 con JWT.
+  - El JWT reabre el artículo y el pago queda en el almacén con 5000000 stroops.
+  - Horizon muestra 0.49 y 0.01 USDC. Las dos van a la tesorería porque el artículo todavía no tiene autor con wallet propia.
+- En testnet, la simulación de `pay` devuelve `Error(Contract, #10)` sin saldo y `Error(Contract, #13)` sin trustline. La web los muestra como fondos insuficientes y falta de trustline.
+
+**No comprobado:**
+
+- La firma con Freighter en el navegador; el script firma con una llave local la misma transacción que arma la web.
+- El 98/2 hacia una editorial distinta de la tesorería, porque ningún artículo tiene todavía autor con wallet propia. El reparto a dos cuentas distintas sí está probado con el contrato solo (#82).
+- Si la editorial no tiene trustline, la web le dice al lector que le falta trustline a él.
+
 ## Contrato de reparto en testnet (#75), 15 de diciembre de 2026
 
 **Comprobado:**

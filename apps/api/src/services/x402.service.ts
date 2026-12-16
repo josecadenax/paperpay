@@ -1,6 +1,7 @@
 import {
   STELLAR_NETWORK,
   USDC_TESTNET_CONTRACT,
+  USDC_TESTNET_ISSUER,
   X402PaymentRequiredHeader,
   X402PaymentSignatureHeader,
   parseStroops,
@@ -13,7 +14,12 @@ export class X402Service {
     paperId: string,
     title: string,
     amountStroops: string,
+    publisherWallet: string,
   ): X402PaymentRequiredHeader {
+    // Con contrato de reparto, el lector firma `pay` y la editorial cobra el 98% (#75).
+    const splitter = config.splitterContractId
+      ? { contractId: config.splitterContractId, publisher: publisherWallet }
+      : undefined;
     return {
       accepts: [
         {
@@ -26,6 +32,7 @@ export class X402Service {
           extra: {
             paperId,
             title,
+            ...(splitter ? { splitter } : {}),
           },
         },
       ],
@@ -49,7 +56,8 @@ export class X402Service {
   public async settlePayment(
     signaturePayload: X402PaymentSignatureHeader,
     paperId: string,
-    amountStroops: string
+    amountStroops: string,
+    publisherWallet: string,
   ): Promise<{ success: boolean; txHash: string }> {
     if (signaturePayload.scheme !== 'exact' || signaturePayload.network !== STELLAR_NETWORK ||
         !signaturePayload.signature || !signaturePayload.signerPublicKey) {
@@ -65,6 +73,11 @@ export class X402Service {
     }
 
     console.log(`[x402Service] Iniciando liquidación para paper ${paperId} desde wallet ${signaturePayload.signerPublicKey}`);
+
+    // Pago por el contrato de reparto (#75): el sobre invoca `pay` en vez de pagar directo.
+    if (await this.invokesContract(signaturePayload.signature)) {
+      return this.settleViaSplitter(signaturePayload, paperId, amountStroops, publisherWallet);
+    }
 
     // Modo 1: SELF_SETTLE (Fallback con cuenta operativa del backend)
     if (config.selfSettle) {
@@ -176,6 +189,122 @@ export class X402Service {
     } catch (err: any) {
       console.error('❌ Error enviando transacción a Horizon:', err.response?.data || err.message);
       throw new Error('Fallo al liquidar la transacción en la red Stellar.');
+    }
+  }
+
+  private async invokesContract(signature: string): Promise<boolean> {
+    const { Transaction, Networks } = await import('@stellar/stellar-sdk');
+    try {
+      return new Transaction(signature, Networks.TESTNET).operations.some((op) => op.type === 'invokeHostFunction');
+    } catch {
+      return false; // No es un sobre válido: lo rechaza la ruta de siempre con su mensaje.
+    }
+  }
+
+  /**
+   * Liquida un pago por el contrato de reparto. Antes de enviar comprueba que el sobre
+   * llame a `pay` de nuestro contrato con el lector, el artículo, la editorial y el
+   * precio exactos; después, que la red haya movido el monto del lector solo a la
+   * editorial y a la tesorería.
+   */
+  private async settleViaSplitter(
+    payload: X402PaymentSignatureHeader,
+    paperId: string,
+    amountStroops: string,
+    publisherWallet: string,
+  ): Promise<{ success: boolean; txHash: string }> {
+    if (!config.splitterContractId) {
+      throw new Error('Esta API no cobra por contrato de reparto.');
+    }
+    const { Transaction, Networks, Address, scValToNative, rpc, xdr } = await import('@stellar/stellar-sdk');
+
+    const tx = new Transaction(payload.signature, Networks.TESTNET);
+    const signer = payload.signerPublicKey;
+    if (tx.source !== signer) {
+      throw new Error('La wallet firmante no coincide con el origen de la transacción.');
+    }
+    const [op] = tx.operations;
+    if (tx.operations.length !== 1 || op.type !== 'invokeHostFunction' || (op.source && op.source !== signer)) {
+      throw new Error('La transacción debe tener una sola llamada al contrato de reparto.');
+    }
+    if (op.func.switch() !== xdr.HostFunctionType.hostFunctionTypeInvokeContract()) {
+      throw new Error('La transacción no invoca un contrato.');
+    }
+    const call = op.func.invokeContract();
+    const contractId = Address.fromScAddress(call.contractAddress()).toString();
+    const fn = call.functionName().toString();
+    const args = call.args();
+    if (contractId !== config.splitterContractId || fn !== 'pay' || args.length !== 4) {
+      throw new Error('La transacción no llama a `pay` del contrato de reparto de PaperPay.');
+    }
+
+    const [payer, paidPaperId, publisher, amount] = args.map((arg) => scValToNative(arg) as unknown);
+    if (payer !== signer) throw new Error('El pagador del contrato no es la wallet firmante.');
+    if (paidPaperId !== paperId) throw new Error('El pago es por otro artículo.');
+    if (publisher !== publisherWallet) throw new Error('El pago no va a la editorial de este artículo.');
+    if (typeof amount !== 'bigint' || amount !== BigInt(amountStroops)) {
+      const priceUsdc = (Number(amountStroops) / 10_000_000).toFixed(2);
+      throw new Error(`El monto del pago no es el precio del artículo (${priceUsdc} USDC).`);
+    }
+
+    const server = new rpc.Server(config.rpcUrl);
+    const sent = await server.sendTransaction(tx);
+    if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
+      console.error('[x402Service] La red no aceptó el pago por contrato:', sent.status, sent.hash);
+      throw new Error('La red Stellar no aceptó la transacción. Revisa saldo y trustline de USDC e inténtalo de nuevo.');
+    }
+
+    // stellar-sdk 13 no lee la respuesta de getTransaction del protocolo actual:
+    // la confirmación sale de Horizon, que responde en JSON.
+    await this.requireSplitOnHorizon(sent.hash, signer, amountStroops, publisherWallet);
+    console.log(`✅ Pago por contrato confirmado en Testnet. Hash: ${sent.hash}`);
+    return { success: true, txHash: sent.hash };
+  }
+
+  private async requireSplitOnHorizon(
+    txHash: string,
+    payer: string,
+    amountStroops: string,
+    publisherWallet: string,
+  ): Promise<void> {
+    const deadline = Date.now() + 30_000;
+    let transaction: { successful?: boolean } | null = null;
+    while (Date.now() < deadline) {
+      const res = await fetch(`${config.horizonUrl}/transactions/${txHash}`, { signal: AbortSignal.timeout(8000) })
+        .catch(() => null);
+      if (res?.ok) {
+        transaction = (await res.json()) as { successful?: boolean };
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    if (!transaction) {
+      // Pudo entrar después: no se da por no pagado (se consulta la red antes de reintentar).
+      throw new Error(`La red no confirmó la transacción ${txHash} a tiempo; consúltala antes de reintentar.`);
+    }
+    if (transaction.successful !== true) {
+      throw new Error('La transacción del contrato falló en la red.');
+    }
+
+    const res = await fetch(`${config.horizonUrl}/transactions/${txHash}/operations`, { signal: AbortSignal.timeout(8000) });
+    const body = (await res.json()) as {
+      _embedded?: { records?: Array<{ asset_balance_changes?: Array<{
+        type?: string; from?: string; to?: string; amount?: string; asset_code?: string; asset_issuer?: string;
+      }> }> };
+    };
+    const changes = body._embedded?.records?.[0]?.asset_balance_changes ?? [];
+    const allowed = new Set([publisherWallet, config.stellarTreasuryPublicKey]);
+    let total = BigInt(0);
+    for (const change of changes) {
+      const stroops = parseStroops(change.amount);
+      if (change.type !== 'transfer' || change.from !== payer || !change.to || !allowed.has(change.to) ||
+          change.asset_code !== 'USDC' || change.asset_issuer !== USDC_TESTNET_ISSUER || stroops === null) {
+        throw new Error('El contrato movió fondos distintos de los esperados.');
+      }
+      total += stroops;
+    }
+    if (total !== BigInt(amountStroops)) {
+      throw new Error('El contrato no cobró el precio exacto del artículo.');
     }
   }
 }

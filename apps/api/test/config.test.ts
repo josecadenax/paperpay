@@ -20,3 +20,19 @@ describe('config.host', () => {
     expect((await loadConfig()).host).toBe('127.0.0.1');
   });
 });
+
+describe('config.splitterContractId', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('queda vacío sin SPLITTER_CONTRACT_ID: se cobra con el pago directo de siempre', async () => {
+    vi.stubEnv('SPLITTER_CONTRACT_ID', '');
+    expect((await loadConfig()).splitterContractId).toBe('');
+  });
+
+  it('toma SPLITTER_CONTRACT_ID sin espacios', async () => {
+    vi.stubEnv('SPLITTER_CONTRACT_ID', ' CDE74TBPPVOQLAU4KQBRPS7QFHU3LG7XFX3T345EHYVDXZXPK5JGENIN ');
+    expect((await loadConfig()).splitterContractId).toBe('CDE74TBPPVOQLAU4KQBRPS7QFHU3LG7XFX3T345EHYVDXZXPK5JGENIN');
+  });
+});

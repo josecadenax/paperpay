@@ -66,7 +66,7 @@ export class PapersController {
     if (rawSignatureHeader) {
       try {
         const signaturePayload = x402Service.parseSignatureHeader(rawSignatureHeader);
-        const settlement = await x402Service.settlePayment(signaturePayload, id, amountStroops);
+        const settlement = await x402Service.settlePayment(signaturePayload, id, amountStroops, paper.publisherWallet);
 
         if (settlement.success) {
           this.recordSettlement(settlement.txHash, id, signaturePayload.signerPublicKey, amountStroops);
@@ -110,7 +110,7 @@ export class PapersController {
     }
 
     // 3. Flujo por defecto: Paywall HTTP 402 Stateless
-    const requirement = x402Service.createPaymentRequirement(paper.id, paper.title, amountStroops);
+    const requirement = x402Service.createPaymentRequirement(paper.id, paper.title, amountStroops, paper.publisherWallet);
     const requirementBase64 = encodeBase64Json(requirement);
 
     // Cabecera estándar del protocolo

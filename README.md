@@ -14,7 +14,7 @@ El catálogo contiene **52 artículos ficticios de demostración** en 10 discipl
 | Componente | Estado |
 | --- | --- |
 | Catálogo, vista previa y respuesta HTTP 402 | Implementado. El texto completo solo sale del servidor tras el pago. |
-| Pago con **Freighter** (v1) | Implementado. El navegador construye y firma una transacción clásica de 0.50 USDC y la API la envía a Horizon (`SELF_SETTLE`). |
+| Pago con **Freighter** (v1) | Implementado. Si la API tiene el contrato de reparto (`SPLITTER_CONTRACT_ID`), el navegador firma `pay` del contrato: 98% a la editorial, 2% a la tesorería y el evento `paid` con el artículo, en una transacción. Sin contrato, firma un pago clásico de USDC a la tesorería. En los dos casos la API lo envía a la red (`SELF_SETTLE`). |
 | Pago con **Pollar** (v2) | Implementado. Login con Google o email; Pollar firma y envía el pago y la API lo verifica por hash en Horizon (`POST /api/papers/:id/verify`). Requiere la publishable key de Pollar. |
 | Selector de wallet | Implementado. Con la key de Pollar configurada, el paywall ofrece Pollar y Freighter. |
 | Acceso tras el pago | JWT de 24 horas por artículo, guardado en el navegador. El catálogo marca los artículos con acceso vigente. |
