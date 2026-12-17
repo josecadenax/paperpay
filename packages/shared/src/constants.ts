@@ -21,6 +21,16 @@ export const PAPER_PRICE_MAX_USDC = 2.00;
 // Vigencia de acceso tras la compra
 export const ACCESS_TOKEN_EXPIRATION_HOURS = 24;
 
+// Identidad del autor (E5, #77): el autor prueba que la wallet es suya con un reto
+// SEP-10 y recibe una sesión aparte. El token lleva otra audiencia que el de lectura,
+// para que una sesión de autor nunca abra un artículo ni al revés.
+export const AUTHOR_TOKEN_AUDIENCE = 'author' as const;
+export const AUTHOR_SESSION_EXPIRATION_HOURS = 12;
+// Dominio del servicio de autenticación (SEP-10 homeDomain/webAuthDomain).
+export const AUTH_HOME_DOMAIN = 'paperpay.press';
+// Vigencia del reto SEP-10: corto, para que una firma vieja no sirva después.
+export const SEP10_CHALLENGE_TIMEOUT_SECONDS = 300;
+
 // OpenZeppelin Facilitator en Testnet
 export const OPENZEPPELIN_CHANNELS_TESTNET_URL = 'https://channels.openzeppelin.com/x402/testnet';
 

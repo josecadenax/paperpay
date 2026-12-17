@@ -65,7 +65,22 @@ Hoy guarda los pagos verificados por hash (Pollar) y los liquidados por x402 (Fr
 
 Cada artículo cobra a la wallet de su autor o editorial (el 98% del reparto). Esa wallet vive una sola vez en la tabla `authors` (`id`, `wallet`, `display_name`); el artículo la referencia por `authorId`, no la copia. La API resuelve la dirección y la expone como `publisherWallet` en la respuesta del artículo. Un artículo sin autor asignado cae a la tesorería por defecto, de modo que `publisherWallet` siempre trae una dirección válida.
 
-Los autores del piloto se siembran al arrancar desde `data/authors.json` (idempotente: un `id` ya presente se actualiza, no se duplica). Las wallets de ese archivo son provisionales (apuntan a la tesorería) hasta tener las reales.
+Los autores del piloto se siembran al arrancar desde `data/authors.json`. La siembra solo inserta `id` que aún no existen: no pisa una wallet ya guardada (por ejemplo la que un autor fijó al entrar), así que un reinicio no revierte ese cambio. Las wallets de ese archivo son provisionales (apuntan a la tesorería) hasta tener las reales.
+
+### Identidad del autor (SEP-10, #77)
+
+El autor prueba que la wallet es suya con un reto SEP-10 y recibe una sesión aparte. La wallet es su identidad y su cuenta de cobro.
+
+| Solicitud | Respuesta |
+| --- | --- |
+| `POST /api/authors/challenge` con `{ wallet }` | `200`: `{ transaction, networkPassphrase }` con el reto SEP-10 (XDR) que la wallet debe firmar |
+| `POST /api/authors/session` con `{ transaction }` (reto firmado) | `200`: `{ token, wallet, authorId?, displayName? }` |
+
+El reto no mueve fondos: es una transacción que la wallet firma (Freighter con `signTransaction`, Pollar con su firma de mensaje) para demostrar que tiene la llave. El servidor lo verifica con `WebAuth` del `stellar-sdk` (`buildChallengeTx` / `readChallengeTx` / `verifyChallengeTxSigners`), nada de criptografía a mano. El reto caduca pronto (300 s) para que una firma vieja no sirva después.
+
+Antes de abrir la sesión, la API exige que la wallet tenga **trustline de USDC** (si no, el pago por contrato falla y el autor no cobra): responde `409 NO_TRUSTLINE` si falta. La sesión es un JWT con audiencia `author`, aparte del token de lectura: un token de autor nunca abre un artículo ni al revés.
+
+El servidor firma los retos con `SEP10_SERVER_SECRET` (llave `S...`). En desarrollo, sin esa variable se usa una llave efímera por proceso (los retos no sobreviven a un reinicio); en producción es obligatoria y la API no arranca sin ella.
 
 ## Modos de liquidación
 

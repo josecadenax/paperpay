@@ -23,8 +23,6 @@ export interface PaperFull extends PaperPreview {
   fullContentMarkdown: string;
   pdfDownloadUrl?: string;
   references: string[];
-  /** Autor dueño del artículo (referencia a la tabla `authors`). Interno. */
-  authorId?: string;
 }
 
 export interface X402PaymentRequirement {
@@ -85,6 +83,41 @@ export interface JWTAccessTokenClaims {
   txHash: string;
   iat?: number;
   exp?: number;
+}
+
+// Sesión del autor (E5, #77). Audiencia aparte del token de lectura: un token de
+// autor nunca abre un artículo ni al revés. `sub` es la wallet que probó identidad.
+export interface JWTAuthorTokenClaims {
+  sub: string;            // Wallet (G...) del autor
+  aud: 'author';
+  iat?: number;
+  exp?: number;
+}
+
+// Paso 1 del login del autor: pide un reto SEP-10 para la wallet.
+export interface AuthorChallengeRequest {
+  wallet: string;         // G...
+}
+
+export interface AuthorChallengeResponse {
+  /** Transacción de reto SEP-10 (XDR base64) que la wallet debe firmar. No mueve fondos. */
+  transaction: string;
+  networkPassphrase: string;
+}
+
+// Paso 2: devuelve el reto ya firmado por la wallet.
+export interface AuthorSessionRequest {
+  /** Reto SEP-10 firmado por la wallet (XDR base64). */
+  transaction: string;
+}
+
+export interface AuthorSessionResponse {
+  /** Token de sesión del autor (JWT con audiencia `author`). */
+  token: string;
+  wallet: string;
+  /** Id del autor en el catálogo, si esa wallet ya tiene artículos. */
+  authorId?: string;
+  displayName?: string;
 }
 
 export interface HealthCheckResponse {

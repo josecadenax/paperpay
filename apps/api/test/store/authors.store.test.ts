@@ -37,4 +37,27 @@ describe('AuthorStore', () => {
     const store = newStore();
     expect(() => store.upsert({ id: 'bad', wallet: 'not-a-key', displayName: 'X' })).toThrow(/inválida/);
   });
+
+  it('finds an author by wallet', () => {
+    const store = newStore();
+    store.upsert({ id: 'etzel', wallet: WALLET_A, displayName: 'Etzel Garrido' });
+    expect(store.findByWallet(WALLET_A)?.id).toBe('etzel');
+    expect(store.findByWallet(WALLET_B)).toBeUndefined();
+  });
+
+  it('insertIfAbsent does not overwrite an existing author wallet', () => {
+    const store = newStore();
+    store.upsert({ id: 'etzel', wallet: WALLET_B, displayName: 'Etzel Garrido' });
+    // Vuelve a sembrar con el placeholder: no debe pisar la wallet ya guardada.
+    store.insertIfAbsent({ id: 'etzel', wallet: WALLET_A, displayName: 'Seed' });
+    expect(store.all()).toHaveLength(1);
+    expect(store.get('etzel')?.wallet).toBe(WALLET_B);
+    expect(store.get('etzel')?.displayName).toBe('Etzel Garrido');
+  });
+
+  it('insertIfAbsent inserts a new author', () => {
+    const store = newStore();
+    store.insertIfAbsent({ id: 'nuevo', wallet: WALLET_A, displayName: 'Nuevo' });
+    expect(store.get('nuevo')?.wallet).toBe(WALLET_A);
+  });
 });

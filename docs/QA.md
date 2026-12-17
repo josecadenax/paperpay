@@ -1,5 +1,22 @@
 # Estado de QA
 
+## Identidad del autor con SEP-10 (#77), 16 de diciembre de 2026
+
+**Comprobado:**
+
+- `pnpm test`: 108 pruebas de la API. Las nuevas cubren:
+  - el reto SEP-10 (`POST /api/authors/challenge`): lo arma para una wallet válida y rechaza una wallet inválida o un cuerpo sin wallet;
+  - la verificación del reto firmado: devuelve la wallet que firmó, y rechaza un reto sin firmar o firmado por otra wallet;
+  - la sesión (`POST /api/authors/session`): abre el token con el reto firmado y la trustline presente, trae `authorId` y `displayName` cuando la wallet ya tiene artículos, y responde `409 NO_TRUSTLINE` cuando falta la trustline (la consulta a Horizon se simula en la prueba);
+  - el token de autor lleva audiencia `author`: no sirve como token de lectura ni al revés;
+  - la tabla `authors`: `insertIfAbsent` no pisa una wallet ya guardada y `findByWallet` resuelve el autor.
+
+**No comprobado:**
+
+- La firma del reto en el navegador con Freighter o Pollar; las pruebas firman con una llave local.
+- La trustline real contra Horizon (en las pruebas se simula la respuesta).
+- Todavía no hay pantalla de login de autor en la web: estos endpoints aún no los llama el frontend.
+
 ## Pago por el contrato de reparto (#75), 16 de diciembre de 2026
 
 **Comprobado:**

@@ -15,6 +15,14 @@ if (config.splitterContractId && !StrKey.isValidContract(config.splitterContract
   throw new Error('SPLITTER_CONTRACT_ID no es un contract ID de Stellar válido (C...).');
 }
 
+// Un secreto SEP-10 mal copiado rompería el login de autor; mejor no arrancar.
+if (config.sep10ServerSecret && !StrKey.isValidEd25519SecretSeed(config.sep10ServerSecret)) {
+  throw new Error('SEP10_SERVER_SECRET no es una llave secreta de Stellar válida (S...).');
+}
+if (config.nodeEnv === 'production' && !config.sep10ServerSecret) {
+  throw new Error('Producción requiere SEP10_SERVER_SECRET para que la identidad del servidor de autenticación sea estable.');
+}
+
 // Abrir la base al arrancar: una ruta mal configurada falla aquí y no en el primer pago.
 getDatabase();
 // Sembrar los autores del piloto (idempotente); de aquí sale la wallet de cobro.
