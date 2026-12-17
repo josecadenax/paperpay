@@ -8,7 +8,7 @@ import { LogoMark } from './LogoMark'
 export function Navbar() {
   const pathname = usePathname()
   const isHome = pathname === '/'
-  const isEditorial = pathname === '/editorial'
+  const isLogin = pathname === '/autor/login'
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/90 px-4 backdrop-blur-md sm:px-6">
@@ -28,13 +28,13 @@ export function Navbar() {
             </Link>
           )}
           <Link
-            href="/editorial"
-            aria-current={isEditorial ? 'page' : undefined}
+            href="/autor/login"
+            aria-current={isLogin ? 'page' : undefined}
             className={`flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors ${
-              isEditorial ? 'bg-primary-soft text-primary' : 'text-muted-foreground hover:bg-muted'
+              isLogin ? 'bg-primary-soft text-primary' : 'text-muted-foreground hover:bg-muted'
             }`}
           >
-            {COPY.nav.editorial}
+            {COPY.nav.login}
           </Link>
         </nav>
       </div>
