@@ -24,7 +24,11 @@ El JWT y el recibo se guardan en `localStorage` por artículo. El servidor valid
 
 El 25 de septiembre de 2026 Horizon mostraba transferencias de 0.50 USDC a la tesorería y el backend desplegado respondía `SELF_SETTLE` en `/api/health`; consulta [QA](../../docs/QA.md). El historial público confirma las transferencias, pero no identifica qué artículo desbloqueó cada una. Falta una prueba automatizada que abarque firma, liquidación, respuesta `200` y reingreso con JWT.
 
-El panel editorial lee pagos entrantes desde Horizon. Su cifra de 98% para la editorial y 2% para PaperPay es **un cálculo visual**, no una distribución ejecutada en la red. Cuenta transferencias USDC recibidas, que no necesariamente equivalen a lecturas confirmadas.
+Las cifras agregadas de la portada leen pagos entrantes a la tesorería desde Horizon. El reparto 98% editorial / 2% PaperPay que muestran es **un cálculo visual**, no una distribución ejecutada en la red: cuentan transferencias USDC recibidas, que no necesariamente equivalen a lecturas confirmadas.
+
+## Acceso de autor (`/autor`)
+
+El autor entra en `/autor/login` conectando Freighter y firmando un reto SEP-10 (no mueve fondos ni se envía a la red). La API verifica la firma, comprueba la trustline de USDC de la wallet y abre una sesión con un token propio (`aud:"author"`), distinto del token de lectura. El panel `/autor` muestra la wallet de cobro y un estado vacío; publicar artículos y el panel de cobro llegan después. Probado a mano con Freighter en Testnet; la web aún no tiene pruebas automatizadas.
 
 Para revisar estados de la interfaz durante desarrollo, agrega `?debug=1` a un artículo. El panel de depuración no aparece en builds de producción.
 
