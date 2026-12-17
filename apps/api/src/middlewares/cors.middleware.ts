@@ -13,7 +13,7 @@ export const corsMiddleware = cors({
     }
     return callback(null, false);
   },
-  methods: ['GET', 'POST', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'OPTIONS'],
   allowedHeaders: [
     'Content-Type',
     'Authorization',

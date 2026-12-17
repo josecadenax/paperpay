@@ -1,5 +1,6 @@
 import express from 'express';
 import { corsMiddleware } from './middlewares/cors.middleware';
+import { requireAuthor } from './middlewares/author-auth.middleware';
 import { papersController } from './controllers/papers.controller';
 import { authorsController } from './controllers/authors.controller';
 
@@ -18,6 +19,16 @@ app.get('/api/papers/:id', (req, res) => papersController.getPaperById(req, res)
 // Identidad del autor con reto SEP-10 (E5, #77).
 app.post('/api/authors/challenge', (req, res) => authorsController.postChallenge(req, res));
 app.post('/api/authors/session', (req, res) => authorsController.postSession(req, res));
+// Artículos del autor (E1/E4): requieren sesión de autor (token con audiencia `author`).
+app.post('/api/authors/articles', requireAuthor, (req, res) => authorsController.postArticle(req, res));
+app.get('/api/authors/articles', requireAuthor, (req, res) => authorsController.getMyArticles(req, res));
+// El contenido va como PDF crudo (application/pdf). `express.raw` lo deja en req.body como Buffer.
+app.put(
+  '/api/authors/articles/:id/pdf',
+  requireAuthor,
+  express.raw({ type: 'application/pdf', limit: '15mb' }),
+  (req, res) => authorsController.putArticlePdf(req, res),
+);
 app.use((_req, res) => {
   res.status(404).json({ error: 'NOT_FOUND', message: 'Ruta no encontrada.' });
 });

@@ -120,6 +120,49 @@ export interface AuthorSessionResponse {
   displayName?: string;
 }
 
+// Alta de artículo por un autor con sesión (E1/E4): solo metadatos en JSON. El
+// contenido (PDF) se sube en un segundo paso. La wallet de cobro no viaja aquí:
+// es la del token de autor, y el artículo queda ligado a ella.
+export interface CreateArticleRequest {
+  title: string;
+  /** Autores que firman el artículo (nombres visibles), no la identidad de la cuenta. */
+  authors: string[];
+  abstract: string;
+  /** Nombre de la editorial o del autor como se muestra en el catálogo. */
+  publisher: string;
+  discipline?: string;
+  doi?: string;
+  previewSnippet: string;
+  references: string[];
+  /** Precio en USDC; se acota al rango permitido. Ausente: el precio por defecto. */
+  priceUsdc?: number;
+  /** Nombre visible de la cuenta del autor; si falta, se usa `publisher`. */
+  authorDisplayName?: string;
+}
+
+// Artículo propio tal como lo ve su autor en el panel. No incluye la wallet de
+// cobro (es la suya) ni los bytes del PDF.
+export interface AuthorArticle {
+  id: string;
+  title: string;
+  authors: string[];
+  abstract: string;
+  publisher: string;
+  discipline?: string;
+  doi?: string;
+  previewSnippet: string;
+  priceUsdc: number;
+  /** Nombre del PDF subido, si ya se subió. */
+  pdfFilename?: string;
+  /** Si el artículo ya tiene su PDF (está listo para publicarse). */
+  hasPdf: boolean;
+  createdAt: string;
+}
+
+export interface AuthorArticlesResponse {
+  articles: AuthorArticle[];
+}
+
 export interface HealthCheckResponse {
   status: 'ok';
   network: typeof STELLAR_NETWORK;
