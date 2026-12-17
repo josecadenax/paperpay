@@ -64,7 +64,7 @@ export function AuthorLoginView() {
 
         {status === 'error' && (
           <div className="mb-4">
-            <ErrorAlert code={errorCode} onAction={() => setStatus('idle')} />
+            <ErrorAlert code={errorCode} messages={authorLogin.errors} onAction={() => setStatus('idle')} />
           </div>
         )}
 

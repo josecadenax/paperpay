@@ -196,6 +196,34 @@ export const COPY = {
     verifying: 'Verificando tu identidad…',
     pollarNote: 'Por ahora el acceso de autor es con Freighter. Pollar llega después.',
     retry: 'Intentar de nuevo',
+    // Textos propios del login: aquí no hay pago, así que no se habla de cobros.
+    errors: {
+      NO_WALLET: {
+        title: 'Wallet no detectada',
+        description: 'Instala la extensión Freighter para iniciar sesión como autor.',
+        action: 'Instalar Freighter',
+      },
+      WRONG_NETWORK: {
+        title: 'Red incorrecta',
+        description: 'Tu wallet no está en Testnet. Cámbiala desde la configuración de Freighter.',
+        action: 'Ya la cambié, reintentar',
+      },
+      NO_TRUSTLINE: {
+        title: 'USDC no activado',
+        description: 'Tu wallet de cobro necesita activar USDC antes de entrar como autor.',
+        action: 'Activar USDC',
+      },
+      USER_REJECTED: {
+        title: 'Firma cancelada',
+        description: 'No se firmó el reto, así que la sesión no se abrió. No se movió nada de tu wallet.',
+        action: 'Intentar de nuevo',
+      },
+      PAYMENT_FAILED: {
+        title: 'No se pudo iniciar sesión',
+        description: 'Hubo un problema al verificar tu wallet. Revisa que estés en Testnet e inténtalo de nuevo.',
+        action: 'Intentar de nuevo',
+      },
+    },
   },
   authorHome: {
     sessionBadge: 'Sesión activa',
