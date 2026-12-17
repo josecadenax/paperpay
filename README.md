@@ -18,7 +18,7 @@ El catálogo contiene **52 artículos ficticios de demostración** en 10 discipl
 | Pago con **Pollar** (v2) | Implementado. Login con Google o email; Pollar firma y envía el pago y la API lo verifica por hash en Horizon (`POST /api/papers/:id/verify`). Requiere la publishable key de Pollar. |
 | Selector de wallet | Implementado. Con la key de Pollar configurada, el paywall ofrece Pollar y Freighter. |
 | Acceso tras el pago | JWT de 24 horas por artículo, guardado en el navegador. El catálogo marca los artículos con acceso vigente. |
-| Panel editorial (`/editorial`) | Lee de Horizon los pagos entrantes a la tesorería. El reparto 98/2 es un cálculo visual, no se ejecuta en la red. |
+| Identidad y panel de autor (`/autor`) | El autor prueba que la wallet es suya firmando un reto SEP-10 (no mueve fondos ni toca la red); la API abre una sesión con token propio (`aud:"author"`) tras comprobar la trustline de USDC de la wallet de cobro. El panel muestra esa wallet; publicar artículos y el panel de cobro llegan después. |
 | Pagos simulados (`mock`) | Disponibles para demos locales; no mueven fondos. |
 | Facilitador OpenZeppelin | Integración presente, sin liquidación real verificada. |
 | Contrato Soroban de reparto | Desplegado en testnet (`contracts/`, 15-dic): reparte 98/2 en la misma transacción y emite el evento `paid` con el artículo. Todavía no lo usan la API ni la web. |
@@ -77,7 +77,7 @@ Los pagos verificados se guardan en un almacén SQLite (`DATABASE_PATH`) con el 
 ## Documentación
 
 - [API](apps/api/README.md): variables, endpoints y modos de liquidación.
-- [Frontend](apps/web/README.md): modos de datos y de wallet, Pollar y panel editorial.
+- [Frontend](apps/web/README.md): modos de datos y de wallet, Pollar y acceso de autor.
 - [QA](docs/QA.md): qué está comprobado y qué falta.
 - [Resumen ejecutivo](docs/RESUMEN_EJECUTIVO.md), [plan](docs/PLAN.md), [flujo de usuario](docs/FLUJO_USUARIO.md), [PRD](docs/PRD_BACKEND.md), [TDD](docs/TDD_BACKEND.md) y [panorama competitivo](<docs/PaperPay  panorama competitivo DeSci, Web3 y micropagos científicos.md>): documentos de planeación del 23 y 24 de septiembre. Describen la intención original; cada uno indica al inicio en qué difiere de lo implementado.
 

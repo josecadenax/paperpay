@@ -7,13 +7,22 @@ const HELP_LINKS: Partial<Record<PaywallErrorCode, string>> = {
   INSUFFICIENT_FUNDS: 'https://faucet.circle.com',
 }
 
+interface ErrorInfo {
+  title: string
+  description: string
+  action: string
+}
+
 interface Props {
   code: PaywallErrorCode
   onAction: () => void
+  // Textos propios por contexto (p. ej. el login del autor, donde no hay pago).
+  // Lo que no venga aquí cae en COPY.errors.
+  messages?: Partial<Record<PaywallErrorCode, ErrorInfo>>
 }
 
-export function ErrorAlert({ code, onAction }: Props) {
-  const info = COPY.errors[code]
+export function ErrorAlert({ code, onAction, messages }: Props) {
+  const info = messages?.[code] ?? COPY.errors[code]
   const href = HELP_LINKS[code]
   const buttonClass =
     'flex min-h-[44px] w-full items-center justify-center rounded-lg bg-error py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#DC2626]'

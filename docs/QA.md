@@ -17,6 +17,25 @@
 - La trustline real contra Horizon (en las pruebas se simula la respuesta).
 - Todavía no hay pantalla de login de autor en la web: estos endpoints aún no los llama el frontend.
 
+## Login y panel de autor en la web (#77), 17 de diciembre de 2026
+
+Frontend del acceso de autor (`/autor/login` y `/autor`), encima de los endpoints de #85.
+
+**Comprobado a mano, con Freighter en Testnet:**
+
+- Flujo completo de punta a punta con una wallet real: conectar, firmar el reto, abrir la sesión y aterrizar en `/autor`. La wallet necesitó activar la trustline de USDC antes de pasar el guard.
+- Guard del panel: entrar a `/autor` sin sesión redirige a `/autor/login`.
+- El login no es un destino: con sesión guardada, `/autor/login` rebota a `/autor`.
+- Cerrar sesión limpia el almacenamiento y vuelve al login.
+- El reto firmado no se envía a la red: no aparece en Stellar Expert ni paga comisión.
+- `pnpm --filter @paperpay/web typecheck` y `build` en verde. Revisado a 390 px, sin scroll horizontal; botón de 48 px.
+- Los errores del login tienen textos propios (firma cancelada, USDC no activado, no se pudo iniciar sesión): ya no reusan los textos del pago.
+
+**No comprobado:**
+
+- No hay pruebas automatizadas de la web (la API sí). Todo lo anterior es manual.
+- El login de autor con Pollar: por ahora solo Freighter firma el reto (una wallet custodial no firma un reto que no se envía a la red).
+
 ## Pago por el contrato de reparto (#75), 16 de diciembre de 2026
 
 **Comprobado:**
