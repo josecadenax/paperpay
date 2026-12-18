@@ -1,5 +1,21 @@
 # Estado de QA
 
+## Publicar artículo y panel del autor en la web (E1/E4), 18 de diciembre de 2026
+
+Formulario de publicar (`/autor/publicar`) y panel con "mis artículos" (`/autor`), sobre los endpoints de `#87`. La web no tiene pruebas automáticas; se probó a mano.
+
+**Comprobado (a mano, con el dev server):**
+
+- `typecheck` y `build:shared` en verde.
+- `/autor/publicar`: el formulario renderiza en escritorio y en móvil (375 px), sin scroll horizontal. Campos con `label`, pistas, y el selector de PDF (`accept="application/pdf"`).
+- Validación en el cliente: enviar sin PDF muestra la alerta "El archivo no es un PDF" (`role="alert"`) y el botón cambia su acción; no se llama a la API. El precio arranca en `0.50` y acota el rango `[0.05, 2.00]`.
+- `/autor`: el panel muestra la wallet de cobro, el botón de publicar y la lista de artículos con su chip (`PDF listo` / `Falta el PDF`) y precio. Estados de carga, vacío y error cubiertos. La lista se verificó con una respuesta simulada en el navegador (solo para el render; no prueba el backend). Sin errores de consola.
+
+**No comprobado:**
+
+- El flujo completo real (login con Freighter, publicar metadatos, subir el PDF y verlo en el panel) necesita una wallet en el navegador; pendiente de probar en local y en `paperpay.press`.
+- El límite de 4.5 MB del rewrite de Vercel para la subida del PDF (nota 2 de Fer): se prueba ya desplegado con un PDF de 5–10 MB. Si corta, se apunta `NEXT_PUBLIC_API_DIRECT_URL` al origen de la API (el PUT va directo; el CORS ya lo permite).
+
 ## Identidad del autor con SEP-10 (#77), 16 de diciembre de 2026
 
 **Comprobado:**
