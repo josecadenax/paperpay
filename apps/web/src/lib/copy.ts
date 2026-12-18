@@ -89,6 +89,14 @@ export const COPY = {
     loadError: 'No pudimos cargar el artículo. Revisa tu conexión e intenta de nuevo.',
     retry: 'Reintentar',
     backHome: 'Volver al catálogo',
+    pdf: {
+      title: 'Artículo completo en PDF',
+      description: 'Tu pago desbloqueó el PDF que subió su autor. Tu acceso dura 24 horas.',
+      open: 'Abrir PDF',
+      download: 'Descargar PDF',
+      loading: 'Preparando el PDF…',
+      error: 'No pudimos descargar el PDF.',
+    },
   },
   paywall: {
     locked: 'Artículo bloqueado',

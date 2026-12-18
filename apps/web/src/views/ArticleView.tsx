@@ -8,6 +8,7 @@ import { DebugPanel } from '@/components/DebugPanel'
 import { DisciplineChip } from '@/components/DisciplineChip'
 import { MarkdownContent } from '@/components/MarkdownContent'
 import { PaywallBarMobile, PaywallCard } from '@/components/PaywallCard'
+import { PdfContent } from '@/components/PdfContent'
 import { Toast } from '@/components/Toast'
 import { UsdcChip } from '@/components/UsdcChip'
 import { usePaywall } from '@/hooks/usePaywall'
@@ -189,7 +190,13 @@ export function ArticleView({ paperId }: { paperId: string }) {
 
             {isUnlocked ? (
               <div className="prose-paper animate-unblur animate-reveal">
-                <MarkdownContent markdown={paper.fullContentMarkdown} />
+                {paper.fullContentMarkdown ? (
+                  <MarkdownContent markdown={paper.fullContentMarkdown} />
+                ) : (
+                  paper.pdfDownloadUrl && (
+                    <PdfContent paperId={paper.id} pdfPath={paper.pdfDownloadUrl} />
+                  )
+                )}
 
                 {paper.references.length > 0 && (
                   <div className="mt-12 border-t border-border pt-8">
