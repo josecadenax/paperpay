@@ -17,6 +17,28 @@
 - La trustline real contra Horizon (en las pruebas se simula la respuesta).
 - Todavía no hay pantalla de login de autor en la web: estos endpoints aún no los llama el frontend.
 
+## Catálogo con artículos de autor y PDF tras el pago (E1/E4), 18 de diciembre de 2026
+
+Los artículos que suben los autores (#87) entran al catálogo público en cuanto tienen su PDF, se cobran con la wallet del autor como editorial y el PDF se entrega solo con el token del pago.
+
+**Comprobado:**
+
+- `pnpm test`: 134 pruebas de la API (7 nuevas). Cubren:
+  - `GET /api/papers`: un artículo de autor con PDF aparece primero, con `contentFormat: "pdf"`, su precio, la wallet de su autor en `publisherWallet` y sin `fullContentMarkdown`; los del piloto llevan `contentFormat: "markdown"`.
+  - Un artículo sin PDF no aparece en el catálogo y `GET /api/papers/:id` responde `404`.
+  - `402` de un artículo de autor con el contrato configurado: monto `7500000` (0.75 USDC) y `extra.splitter.publisher` = wallet del autor.
+  - Con el token de su pago, `GET /api/papers/:id` devuelve el artículo con `pdfDownloadUrl` y sin Markdown.
+  - `GET /api/papers/:id/pdf`: con el token de ese artículo entrega los mismos bytes, `application/pdf`, `inline` con el nombre del archivo y `Cache-Control: private, no-store`; sin token, con el de otro artículo, con un token de autor o con uno inválido responde `401 ACCESS_REQUIRED`; para un artículo del piloto, uno inexistente o uno sin PDF, `404 PDF_NOT_FOUND`.
+- Web, a mano en local (API en `:4100` con una base de prueba, `next dev` con `NEXT_PUBLIC_DATA_SOURCE=api`): el catálogo lista el artículo de autor arriba; sin acceso muestra la vista previa y el paywall; con un token de acceso válido en el navegador muestra el bloque «Artículo completo en PDF» con «Abrir PDF» y «Descargar PDF» (el PDF se baja por el proxy `/api/*` de Next con el token en la cabecera), y las referencias. Revisado a 390 px y en escritorio. `typecheck` y `build` en verde.
+
+**No comprobado:**
+
+- El pago real con Freighter de un artículo de autor (necesita la API desplegada con la migración 3 y una wallet de autor con trustline). En local el acceso se dio con un token emitido a mano.
+- El clic en «Abrir PDF» en un navegador real (en headless solo se comprobó que el PDF se descargó y el bloque quedó listo).
+- El tope de cuerpo del proxy de Vercel también aplica a respuestas: un PDF grande podría no pasar por `paperpay.press/api/*`. Probarlo junto con el formulario de publicar.
+- La web todavía muestra el precio fijo de 0.50 USDC en el paywall aunque el artículo cueste otro monto (#81); el cobro y el recibo sí usan el precio del artículo.
+- Pollar sigue pagando directo a la tesorería, también en los artículos de autor.
+
 ## Alta de artículos por el autor (E1/E4), 17 de diciembre de 2026
 
 Tabla `articles` y endpoints con sesión de autor: metadatos en JSON y contenido en **PDF** (BLOB en la misma base). Backend; la web (formulario de publicar y catálogo desde la base) viene después.
@@ -35,7 +57,7 @@ Tabla `articles` y endpoints con sesión de autor: metadatos en JSON y contenido
 **No comprobado:**
 
 - No hay formulario de publicar en la web todavía: estos endpoints aún no los llama el frontend.
-- El catálogo público sigue leyendo de `data/papers.json`; los artículos de la base todavía no aparecen ahí ni se pueden pagar, y todavía no hay una ruta que entregue el PDF al lector tras el pago. Es el siguiente paso (toca el flujo de pago, se coordina con el flujo del lector).
+- ~~El catálogo público sigue leyendo de `data/papers.json`~~: resuelto el 18 de diciembre (sección de arriba).
 - No se valida el PDF más allá de su firma `%PDF-` y el tope de 15 MB (no se revisa que no traiga contenido activo ni se rehace el archivo).
 
 ## Login y panel de autor en la web (#77), 17 de diciembre de 2026
