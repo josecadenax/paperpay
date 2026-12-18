@@ -64,8 +64,13 @@ export async function publishArticleMetadata(
 
   if (res.ok) return (await res.json()) as AuthorArticle
   if (res.status === 401) throw new AuthorArticleError('session')
-  if (res.status === 413) throw new AuthorArticleError('validation', 'metadata too large')
-  throw new AuthorArticleError('validation', `metadata → ${res.status}`)
+  // Solo un rechazo del cuerpo (400/413) es culpa del formulario; un 5xx es del servidor.
+  // En el 400 se adjunta el mensaje del servidor (dice qué campo falta) para mostrarlo.
+  if (res.status === 400 || res.status === 413) {
+    const body = (await res.json().catch(() => null)) as { message?: string } | null
+    throw new AuthorArticleError('validation', body?.message)
+  }
+  throw new AuthorArticleError('network', `metadata → ${res.status}`)
 }
 
 /** Paso 2: sube el PDF del artículo ya creado. Devuelve el artículo con `hasPdf`. */

@@ -7,13 +7,14 @@ Formulario de publicar (`/author/publish`) y panel con "mis artículos" (`/autho
 **Comprobado (a mano, con el dev server):**
 
 - `typecheck` y `build:shared` en verde.
+- **Flujo completo real con Freighter en local (testnet):** login SEP-10, publicar metadatos, subir el PDF y verlo en el panel. En la base quedó el artículo con su PDF (BLOB, 21 KB) y la identidad del autor creada desde la wallet del login, ligada al artículo por `author_id` (la wallet de cobro es la del autor, no la tesorería).
 - `/author/publish`: el formulario renderiza en escritorio y en móvil (375 px), sin scroll horizontal. Campos con `label`, pistas, y el selector de PDF (`accept="application/pdf"`).
-- Validación en el cliente: enviar sin PDF muestra la alerta "El archivo no es un PDF" (`role="alert"`) y el botón cambia su acción; no se llama a la API. El precio arranca en `0.50` y acota el rango `[0.05, 2.00]`.
-- `/author`: el panel muestra la wallet de cobro, el botón de publicar y la lista de artículos con su chip (`PDF listo` / `Falta el PDF`) y precio. Estados de carga, vacío y error cubiertos. La lista se verificó con una respuesta simulada en el navegador (solo para el render; no prueba el backend). Sin errores de consola.
+- Validación en el cliente: el botón "Publicar" queda deshabilitado hasta tener los obligatorios (título, autores, resumen, editorial, vista previa y PDF), con una pista que lista lo que falta. Un rechazo del servidor muestra su mensaje puntual (ej. "Falta el título"); un error de servidor no se confunde con uno de datos. El precio arranca en `0.50` y acota el rango `[0.05, 2.00]`.
+- `/author`: el panel muestra la wallet de cobro, el botón de publicar y la lista de artículos con su chip (`PDF listo` / `Falta el PDF`) y precio. Estados de carga, vacío y error cubiertos. Sin errores de consola.
 
 **No comprobado:**
 
-- El flujo completo real (login con Freighter, publicar metadatos, subir el PDF y verlo en el panel) necesita una wallet en el navegador; pendiente de probar en local y en `paperpay.press`.
+- El flujo completo en `paperpay.press` (prod): pendiente, incluido el límite de 4.5 MB del rewrite de Vercel.
 - El límite de 4.5 MB del rewrite de Vercel para la subida del PDF (nota 2 de Fer): se prueba ya desplegado con un PDF de 5–10 MB. Si corta, se apunta `NEXT_PUBLIC_API_DIRECT_URL` al origen de la API (el PUT va directo; el CORS ya lo permite).
 
 ## Identidad del autor con SEP-10 (#77), 16 de diciembre de 2026

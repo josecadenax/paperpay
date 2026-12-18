@@ -55,6 +55,8 @@ export function AuthorPublishView() {
 
   const [status, setStatus] = useState<Status>('idle')
   const [errorKey, setErrorKey] = useState<ErrorKey>('network')
+  // Mensaje puntual del servidor (p. ej. "Falta el título"), cuando lo hay.
+  const [errorDetail, setErrorDetail] = useState<string>('')
   // Si los metadatos ya se guardaron pero falló el PDF, se reintenta solo la subida.
   const savedArticleId = useRef<string | null>(null)
 
@@ -74,6 +76,9 @@ export function AuthorPublishView() {
       router.replace('/author/login')
       return
     }
+    // El servicio adjunta el mensaje del servidor en `message`; solo se muestra si lo hay.
+    const detail = err instanceof AuthorArticleError && err.message !== err.kind ? err.message : ''
+    setErrorDetail(detail)
     setErrorKey(kind)
     setStatus('error')
   }
@@ -89,6 +94,7 @@ export function AuthorPublishView() {
     event.preventDefault()
     if (!session || status === 'savingMetadata' || status === 'uploadingPdf') return
 
+    setErrorDetail('')
     if (!file) {
       setErrorKey('notPdf')
       setStatus('error')
@@ -163,13 +169,24 @@ export function AuthorPublishView() {
   const error = authorPublish.errors[errorKey]
   const submitLabel = savedArticleId.current ? authorPublish.retryUpload : authorPublish.submit
 
+  // Campos obligatorios que faltan: el botón no se habilita hasta que no quede ninguno.
+  const missing: string[] = []
+  if (!title.trim()) missing.push(authorPublish.required.title)
+  if (splitList(authors, ',').length === 0) missing.push(authorPublish.required.authors)
+  if (!abstract.trim()) missing.push(authorPublish.required.abstract)
+  if (!publisher.trim()) missing.push(authorPublish.required.publisher)
+  if (!previewSnippet.trim()) missing.push(authorPublish.required.previewSnippet)
+  if (!file) missing.push(authorPublish.required.pdf)
+  const isComplete = missing.length === 0
+
   return (
     <main className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
       <Link href="/author" className="mb-6 inline-block text-sm text-muted-foreground hover:text-foreground">
         {authorPublish.back}
       </Link>
       <h1 className="mb-1 font-display text-3xl font-semibold text-foreground">{authorPublish.title}</h1>
-      <p className="mb-8 text-sm text-muted-foreground">{authorPublish.subtitle}</p>
+      <p className="mb-2 text-sm text-muted-foreground">{authorPublish.subtitle}</p>
+      <p className="mb-8 text-xs text-muted-foreground">{authorPublish.requiredLegend}</p>
 
       <form onSubmit={handleSubmit} className={`${cardClass} flex flex-col gap-5 p-6`} noValidate>
         <div>
@@ -313,15 +330,21 @@ export function AuthorPublishView() {
         {status === 'error' && (
           <div className="rounded-xl border border-[#FECACA] bg-error-bg px-4 py-3" role="alert">
             <p className="mb-0.5 text-sm font-semibold text-[#B91C1C]">{error.title}</p>
-            <p className="text-xs leading-relaxed text-[#B91C1C]">{error.description}</p>
+            <p className="text-xs leading-relaxed text-[#B91C1C]">{errorDetail || error.description}</p>
           </div>
+        )}
+
+        {!isComplete && !busy && (
+          <p className="text-xs text-muted-foreground">
+            {authorPublish.requiredHint} {missing.join(', ')}.
+          </p>
         )}
 
         <button
           type="submit"
-          disabled={busy}
+          disabled={busy || !isComplete}
           aria-busy={busy}
-          className="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
+          className="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy ? busyLabel : status === 'error' ? error.action : submitLabel}
         </button>
