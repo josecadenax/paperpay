@@ -16,6 +16,8 @@ app.use((req, _res, next) => {
 app.get('/api/health', (req, res) => papersController.getHealth(req, res));
 app.get('/api/papers', (req, res) => papersController.getPaperList(req, res));
 app.post('/api/papers/:id/verify', (req, res) => papersController.verifyPaperByHash(req, res));
+// PDF de un artículo de autor, solo con el token de acceso de su pago.
+app.get('/api/papers/:id/pdf', (req, res) => papersController.getPaperPdf(req, res));
 app.get('/api/papers/:id', (req, res) => papersController.getPaperById(req, res));
 // Identidad del autor con reto SEP-10 (E5, #77).
 app.post('/api/authors/challenge', (req, res) => authorsController.postChallenge(req, res));

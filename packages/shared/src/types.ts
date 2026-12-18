@@ -17,10 +17,23 @@ export interface PaperPreview {
    * Si el artículo no tiene autor asignado aún, cae a la tesorería por defecto.
    */
   publisherWallet: string;
+  /**
+   * Cómo se entrega el contenido después del pago: `markdown` (catálogo del
+   * piloto, en `fullContentMarkdown`) o `pdf` (artículo subido por su autor, que
+   * se descarga de `pdfDownloadUrl` con el token de acceso). Ausente = `markdown`.
+   */
+  contentFormat?: PaperContentFormat;
 }
 
+export type PaperContentFormat = 'markdown' | 'pdf';
+
 export interface PaperFull extends PaperPreview {
-  fullContentMarkdown: string;
+  /** Texto completo en Markdown. Ausente en los artículos que se entregan como PDF. */
+  fullContentMarkdown?: string;
+  /**
+   * Ruta de la API que entrega el PDF (`/api/papers/:id/pdf`). Pide el token de
+   * acceso del pago en `Authorization: Bearer`; nunca va en la URL.
+   */
   pdfDownloadUrl?: string;
   references: string[];
 }

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { PaperFull, PaperPreview, resolvePaperPriceUsdc } from '@paperpay/shared';
 import { config } from '../config';
+import { ArticleRecord, ArticlePdf, ArticleStore, getArticleStore } from '../store/articles.store';
 import { AuthorStore, getAuthorStore } from '../store/authors.store';
 
 /**
@@ -11,10 +12,26 @@ import { AuthorStore, getAuthorStore } from '../store/authors.store';
  */
 type StoredPaper = Omit<PaperFull, 'publisherWallet'> & { authorId?: string };
 
+/** Ruta de la API que entrega el PDF de un artículo después del pago. */
+export function paperPdfPath(id: string): string {
+  return `/api/papers/${encodeURIComponent(id)}/pdf`;
+}
+
+/**
+ * Catálogo público. Junta dos fuentes:
+ * - el catálogo del piloto (`data/papers.json`), con el texto en Markdown;
+ * - los artículos que suben los autores (tabla `articles`, #87), que entran solo
+ *   cuando ya tienen su PDF y se entregan como PDF después del pago.
+ * Los artículos de autor se leen de la base en cada consulta: un PDF recién subido
+ * aparece sin reiniciar la API.
+ */
 export class PapersService {
   private papers: Map<string, StoredPaper> = new Map();
 
-  constructor(private readonly authorStoreOverride?: AuthorStore) {
+  constructor(
+    private readonly authorStoreOverride?: AuthorStore,
+    private readonly articleStoreOverride?: ArticleStore,
+  ) {
     this.loadCatalog();
   }
 
@@ -37,18 +54,40 @@ export class PapersService {
     }
   }
 
+  private articles(): ArticleStore {
+    return this.articleStoreOverride ?? getArticleStore();
+  }
+
+  /** Artículo de autor ya publicable (con PDF), visto como entrada del catálogo. */
+  private findAuthorPaper(id: string): StoredPaper | undefined {
+    const article = this.articles().getById(id);
+    return article?.pdfUploadedAt ? fromArticle(article) : undefined;
+  }
+
+  private find(id: string): StoredPaper | undefined {
+    return this.papers.get(id) ?? this.findAuthorPaper(id);
+  }
+
+  /** Primero los artículos de autores (los más recientes arriba), luego el catálogo del piloto. */
   public getAllPreviews(): PaperPreview[] {
-    return Array.from(this.papers.values()).map((paper) => this.toPreview(paper));
+    const fromAuthors = this.articles().listWithPdf().map(fromArticle);
+    return [...fromAuthors, ...this.papers.values()].map((paper) => this.toPreview(paper));
   }
 
   public getPaperById(id: string): PaperFull | null {
-    const paper = this.papers.get(id);
+    const paper = this.find(id);
     return paper ? this.toFull(paper) : null;
   }
 
   public getPaperPreviewById(id: string): PaperPreview | null {
-    const paper = this.papers.get(id);
+    const paper = this.find(id);
     return paper ? this.toPreview(paper) : null;
+  }
+
+  /** Bytes del PDF de un artículo de autor; `undefined` si no es un artículo con PDF. */
+  public getPaperPdf(id: string): ArticlePdf | undefined {
+    if (this.papers.has(id)) return undefined;
+    return this.articles().getPdf(id);
   }
 
   /**
@@ -76,6 +115,7 @@ export class PapersService {
       previewSnippet: paper.previewSnippet,
       discipline: paper.discipline,
       publisherWallet: this.resolvePublisherWallet(paper),
+      contentFormat: paper.contentFormat ?? 'markdown',
     };
   }
 
@@ -88,6 +128,27 @@ export class PapersService {
       references: paper.references,
     };
   }
+}
+
+/** Un artículo subido por su autor, en la forma del catálogo. Sin Markdown: su contenido es el PDF. */
+function fromArticle(article: ArticleRecord): StoredPaper {
+  return {
+    id: article.id,
+    authorId: article.authorId,
+    title: article.title,
+    authors: article.authors,
+    abstract: article.abstract,
+    // Fecha de publicación en PaperPay: cuando el PDF quedó disponible.
+    publishedDate: (article.pdfUploadedAt ?? article.createdAt).slice(0, 10),
+    publisher: article.publisher,
+    doi: article.doi,
+    priceUsdc: article.priceUsdc,
+    previewSnippet: article.previewSnippet,
+    discipline: article.discipline,
+    references: article.references,
+    contentFormat: 'pdf',
+    pdfDownloadUrl: paperPdfPath(article.id),
+  };
 }
 
 export const papersService = new PapersService();

@@ -124,6 +124,41 @@ export class PapersController {
   }
 
   /**
+   * Entrega el PDF de un artículo de autor después del pago. Solo con el token de
+   * acceso que emitió el pago de ESE artículo, en `Authorization: Bearer`: nunca en
+   * la URL, porque las URLs quedan en logs. Un token de autor no sirve aquí.
+   */
+  public getPaperPdf(req: Request, res: Response): void {
+    const { id } = req.params;
+    const pdf = papersService.getPaperPdf(id);
+    if (!pdf) {
+      res.status(404).json({
+        error: 'PDF_NOT_FOUND',
+        message: `El artículo con ID '${id}' no tiene PDF.`,
+      });
+      return;
+    }
+
+    const match = /^Bearer\s+(.+)$/i.exec((req.header('authorization') ?? '').trim());
+    const claims = match ? jwtService.verifyAccessToken(match[1]) : null;
+    if (!claims || claims.paperId !== id) {
+      res.status(401).json({
+        error: 'ACCESS_REQUIRED',
+        message: 'Paga el artículo para descargar su PDF.',
+      });
+      return;
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Length', String(pdf.bytes.byteLength));
+    res.setHeader('Content-Disposition', `inline; filename="${pdf.filename}"`);
+    // Contenido pagado: que ningún caché compartido lo guarde.
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.status(200).end(Buffer.from(pdf.bytes));
+  }
+
+  /**
    * Guarda en el almacén durable un pago que la API ya liquidó en la red (#66).
    * El dinero ya se movió: si el almacén falla, el lector igual recibe su
    * artículo y el error queda en el log para reconciliarlo a mano.

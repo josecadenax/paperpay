@@ -75,6 +75,7 @@ export class ArticleStore {
   private readonly insertStmt: StatementSync;
   private readonly selectById: StatementSync;
   private readonly selectByAuthor: StatementSync;
+  private readonly selectWithPdf: StatementSync;
   private readonly attachPdfStmt: StatementSync;
   private readonly selectPdf: StatementSync;
 
@@ -89,6 +90,10 @@ export class ArticleStore {
     // rowid desempata cuando dos altas caen en el mismo milisegundo: el último entra primero.
     this.selectByAuthor = db.prepare(
       `SELECT ${META_COLUMNS} FROM articles WHERE author_id = ? ORDER BY created_at DESC, rowid DESC`,
+    );
+    // Catálogo público: solo los artículos que ya tienen su PDF, el más reciente primero.
+    this.selectWithPdf = db.prepare(
+      `SELECT ${META_COLUMNS} FROM articles WHERE pdf_uploaded_at IS NOT NULL ORDER BY pdf_uploaded_at DESC, rowid DESC`,
     );
     this.attachPdfStmt = db.prepare(
       `UPDATE articles SET pdf_bytes = ?, pdf_filename = ?, pdf_size = ?, pdf_uploaded_at = ? WHERE id = ?`,
@@ -125,6 +130,11 @@ export class ArticleStore {
   /** Artículos de un autor, del más reciente al más antiguo. */
   public listByAuthor(authorId: string): ArticleRecord[] {
     return (this.selectByAuthor.all(authorId) as unknown as ArticleRow[]).map(toRecord);
+  }
+
+  /** Artículos que ya tienen PDF (los que entran al catálogo público), el más reciente primero. */
+  public listWithPdf(): ArticleRecord[] {
+    return (this.selectWithPdf.all() as unknown as ArticleRow[]).map(toRecord);
   }
 
   /** Guarda (o reemplaza) el PDF de un artículo y devuelve el registro actualizado. */
