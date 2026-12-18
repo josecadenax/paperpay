@@ -23,12 +23,13 @@ Tabla `articles` y endpoints con sesión de autor: metadatos en JSON y contenido
 
 **Comprobado:**
 
-- `pnpm test`: 124 pruebas de la API (16 nuevas). Cubren:
+- `pnpm test`: 126 pruebas de la API (18 nuevas). Cubren:
   - `ArticleStore`: guarda y relee metadatos con sus listas (autores, referencias) y opcionales; adjunta un PDF y relee sus bytes (el BLOB no viaja en los metadatos); lista los artículos de un autor del más reciente al más antiguo e ignora los de otros; rechaza un artículo cuyo autor no existe (llave foránea).
   - `POST /api/authors/articles`: publica metadatos con sesión válida (`201`, `hasPdf: false`), crea la identidad del autor en el primer alta ligada a la wallet del login, acota un precio fuera de rango a `[0.05, 2.00]` y aplica el precio por defecto si falta, y rechaza un cuerpo inválido (`400`).
   - `PUT /api/authors/articles/:id/pdf`: sube el PDF de un artículo propio (`200`, `hasPdf: true`); rechaza un cuerpo que no es PDF (`400`), un artículo ajeno (`403`) y uno inexistente (`404`).
   - `GET /api/authors/articles`: devuelve solo los artículos del autor con sesión, con su `hasPdf`, vacío si no ha publicado.
   - Autorización: sin token `401 NO_AUTH`; con token de lectura (audiencia equivocada) `401 INVALID_AUTH`.
+  - Errores del body parser en JSON, no en HTML: un PDF que pasa de 15 MB responde `413 PDF_TOO_LARGE` y un cuerpo JSON roto `400 INVALID_JSON`, para que el formulario del autor pueda mostrar el mensaje.
 - Migración nueva (`articles`) sobre el mismo almacén SQLite, con `PRAGMA user_version`. `build` y `typecheck` en verde.
 
 **No comprobado:**

@@ -182,4 +182,30 @@ describe('Authors Controller · artículos (E1/E4)', () => {
     expect(res.status).toBe(200);
     expect(res.body.articles).toEqual([]);
   });
+
+  it('rejects a PDF over the size limit with JSON, not HTML', async () => {
+    const token = await authorToken(Keypair.random());
+    const id = await createArticle(token);
+    const tooBig = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(16 * 1024 * 1024)]);
+    const res = await request(app)
+      .put(`/api/authors/articles/${id}/pdf`)
+      .set('authorization', `Bearer ${token}`)
+      .set('content-type', 'application/pdf')
+      .send(tooBig);
+    expect(res.status).toBe(413);
+    expect(res.type).toBe('application/json');
+    expect(res.body.error).toBe('PDF_TOO_LARGE');
+  });
+
+  it('rejects a broken JSON body with JSON, not HTML', async () => {
+    const token = await authorToken(Keypair.random());
+    const res = await request(app)
+      .post('/api/authors/articles')
+      .set('authorization', `Bearer ${token}`)
+      .set('content-type', 'application/json')
+      .send('{"title": not valid json');
+    expect(res.status).toBe(400);
+    expect(res.type).toBe('application/json');
+    expect(res.body.error).toBe('INVALID_JSON');
+  });
 });

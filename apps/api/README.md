@@ -89,7 +89,7 @@ Rutas con sesión de autor: exigen `Authorization: Bearer <token>` con la audien
 | Solicitud | Respuesta |
 | --- | --- |
 | `POST /api/authors/articles` con los metadatos en JSON (título, autores, resumen, editorial, vista previa, referencias, `priceUsdc?`) | `201`: el artículo creado con `hasPdf: false`. El precio se acota al rango `[0.05, 2.00]`; ausente, el precio por defecto |
-| `PUT /api/authors/articles/:id/pdf` con el PDF crudo (`Content-Type: application/pdf`, `?filename=` opcional) | `200`: el artículo con `hasPdf: true`. `404` si el artículo no existe, `403` si no es del autor, `400` si el cuerpo no es un PDF |
+| `PUT /api/authors/articles/:id/pdf` con el PDF crudo (`Content-Type: application/pdf`, `?filename=` opcional) | `200`: el artículo con `hasPdf: true`. `404` si el artículo no existe, `403` si no es del autor, `400` si el cuerpo no es un PDF, `413` si pasa de 15 MB |
 | `GET /api/authors/articles` | `200`: `{ articles }` del autor, del más reciente al más antiguo, cada uno con `hasPdf` |
 
 El artículo se liga al autor por `author_id`; su wallet de cobro se resuelve desde la tabla `authors`, no se copia. En el primer alta, si la wallet del token aún no tiene fila de autor, se crea con esa wallet como identidad y cuenta de cobro: así el 98% le llega sin un paso aparte para "fijar la wallet". El PDF se guarda como BLOB en la misma base (lo cubre el mismo respaldo), con tope de 15 MB y validación de la firma `%PDF-`.

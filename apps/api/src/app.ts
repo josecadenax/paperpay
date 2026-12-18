@@ -1,6 +1,7 @@
 import express from 'express';
 import { corsMiddleware } from './middlewares/cors.middleware';
 import { requireAuthor } from './middlewares/author-auth.middleware';
+import { errorMiddleware } from './middlewares/error.middleware';
 import { papersController } from './controllers/papers.controller';
 import { authorsController } from './controllers/authors.controller';
 
@@ -32,5 +33,6 @@ app.put(
 app.use((_req, res) => {
   res.status(404).json({ error: 'NOT_FOUND', message: 'Ruta no encontrada.' });
 });
+app.use(errorMiddleware);
 
 export default app;
