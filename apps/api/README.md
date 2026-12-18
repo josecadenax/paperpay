@@ -27,10 +27,11 @@ El workflow `.github/workflows/ci-api.yml` corre `pnpm test` y compila en cada P
 | Solicitud | Respuesta |
 | --- | --- |
 | `GET /api/health` | `200`: estado, red, modo y dirección configurada |
-| `GET /api/papers` | `200`: previews, sin `fullContentMarkdown` |
+| `GET /api/papers` | `200`: previews, sin `fullContentMarkdown`. Primero los artículos de autores que ya tienen PDF (`contentFormat: "pdf"`, el más reciente arriba), luego el catálogo del piloto (`contentFormat: "markdown"`) |
 | `GET /api/papers/:id` sin credenciales | `402`: `{ preview }` y `payment-required` en Base64 JSON |
 | `GET /api/papers/:id` con pago aceptado | `200`: `{ paper, accessToken, txHash }` y `payment-response` |
 | `GET /api/papers/:id` con `Authorization: Bearer <jwt>` válido para ese artículo | `200`: `{ paper }` |
+| `GET /api/papers/:id/pdf` con `Authorization: Bearer <jwt>` del pago de ese artículo | `200`: el PDF (`application/pdf`, `Cache-Control: private, no-store`). `401 ACCESS_REQUIRED` sin token, con el de otro artículo o con un token de autor; `404 PDF_NOT_FOUND` si el artículo no se entrega como PDF |
 | `POST /api/papers/:id/verify` | Verifica un pago Pollar enviado previamente y devuelve `{ paper, accessToken, txHash }` |
 | ID inexistente | `404`: `PAPER_NOT_FOUND` |
 

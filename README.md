@@ -19,9 +19,10 @@ El catálogo contiene **52 artículos ficticios de demostración** en 10 discipl
 | Selector de wallet | Implementado. Con la key de Pollar configurada, el paywall ofrece Pollar y Freighter. |
 | Acceso tras el pago | JWT de 24 horas por artículo, guardado en el navegador. El catálogo marca los artículos con acceso vigente. |
 | Identidad y panel de autor (`/autor`) | El autor prueba que la wallet es suya firmando un reto SEP-10 (no mueve fondos ni toca la red); la API abre una sesión con token propio (`aud:"author"`) tras comprobar la trustline de USDC de la wallet de cobro. El panel muestra esa wallet; publicar artículos y el panel de cobro llegan después. |
+| Artículos de autores en PDF | El autor sube metadatos y su PDF (#87). Cuando ya tiene PDF, el artículo entra al catálogo público; el lector paga por el contrato con la wallet del autor como editorial (98% al autor) y, con el token de su pago, abre o descarga el PDF desde la página del artículo. El formulario de publicar en la web llega después. |
 | Pagos simulados (`mock`) | Disponibles para demos locales; no mueven fondos. |
 | Facilitador OpenZeppelin | Integración presente, sin liquidación real verificada. |
-| Contrato Soroban de reparto | Desplegado en testnet (`contracts/`, 15-dic): reparte 98/2 en la misma transacción y emite el evento `paid` con el artículo. Todavía no lo usan la API ni la web. |
+| Contrato Soroban de reparto | Desplegado en testnet (`contracts/`, 15-dic): reparte 98/2 en la misma transacción y emite el evento `paid` con el artículo. La API lo ofrece en el `402` cuando tiene `SPLITTER_CONTRACT_ID` y la web paga por él con Freighter (#84); con Pollar el pago sigue siendo directo a la tesorería. |
 
 Las cabeceras `payment-required`, `payment-signature` y `payment-response` siguen el esquema de x402, pero el payload es propio y el proyecto no usa los paquetes oficiales de x402: no debe presentarse como interoperabilidad certificada con x402. El estado comprobado y sus límites están en [docs/QA.md](docs/QA.md).
 
