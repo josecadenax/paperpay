@@ -197,6 +197,17 @@ describe('Authors Controller · artículos (E1/E4)', () => {
     expect(res.body.error).toBe('PDF_TOO_LARGE');
   });
 
+  it('rejects oversized metadata without the PDF message', async () => {
+    const token = await authorToken(Keypair.random());
+    const res = await request(app)
+      .post('/api/authors/articles')
+      .set('authorization', `Bearer ${token}`)
+      .send(articleBody({ abstract: 'a'.repeat(200 * 1024) }));
+    expect(res.status).toBe(413);
+    expect(res.type).toBe('application/json');
+    expect(res.body.error).toBe('PAYLOAD_TOO_LARGE');
+  });
+
   it('rejects a broken JSON body with JSON, not HTML', async () => {
     const token = await authorToken(Keypair.random());
     const res = await request(app)
