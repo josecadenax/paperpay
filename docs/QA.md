@@ -17,6 +17,15 @@ Formulario de publicar (`/author/publish`) y panel con "mis artículos" (`/autho
 - El flujo completo en `paperpay.press` (prod): pendiente, incluido el límite de 4.5 MB del rewrite de Vercel.
 - El límite de 4.5 MB del rewrite de Vercel para la subida del PDF (nota 2 de Fer): se prueba ya desplegado con un PDF de 5–10 MB. Si corta, se apunta `NEXT_PUBLIC_API_DIRECT_URL` al origen de la API (el PUT va directo; el CORS ya lo permite).
 
+## Precio por artículo en la web (#81), 18 de diciembre de 2026
+
+La web mostraba `$0.50` fijo en varios lugares; ahora lee el `priceUsdc` real del artículo (el mismo que cobra el 402). Cambia la tarjeta del catálogo, el chip de la ficha, el paywall (precio grande, botón y barra móvil) y el modal de pago con Pollar. El hero de la portada mantiene el `$0.50` como ejemplo de marketing, no ligado a un artículo.
+
+**Comprobado (a mano, con el dev server):**
+
+- `typecheck` en verde.
+- Con un artículo a `1.25` USDC (precio de prueba en el catálogo): la tarjeta dice "Leer por $1.25", la ficha y el paywall muestran "1.25 USDC" y el botón "Leer por $1.25 USDC". Lo mostrado coincide con el monto del 402.
+
 ## Identidad del autor con SEP-10 (#77), 16 de diciembre de 2026
 
 **Comprobado:**

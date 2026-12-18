@@ -100,9 +100,8 @@ export const COPY = {
   },
   paywall: {
     locked: 'Artículo bloqueado',
-    price: '$0.50 USDC',
     accessLabel: 'Acceso por 24 horas',
-    ctaButton: 'Leer por $0.50 USDC',
+    ctaPrefix: 'Leer por',
     microcopy: 'Sin comisiones adicionales · Listo en ~5 segundos',
     priceBreakdown: '98% a la editorial · 2% a PaperPay',
     publisherPrice: '$39.95',
@@ -116,6 +115,10 @@ export const COPY = {
     connectButton: 'Conectar Freighter',
     wrongNetworkPath: 'Freighter → Configuración → Red → Testnet',
     close: 'Cerrar',
+    // El precio se interpola: "Paga 0.75 USDC para leer" / "Pagar 0.75 USDC".
+    payPrefix: 'Paga',
+    payReadSuffix: 'para leer',
+    payCta: 'Pagar',
   },
   stepper: {
     guarantee: 'No se cobra nada más de $0.50',
