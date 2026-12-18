@@ -17,6 +17,27 @@
 - La trustline real contra Horizon (en las pruebas se simula la respuesta).
 - Todavía no hay pantalla de login de autor en la web: estos endpoints aún no los llama el frontend.
 
+## Alta de artículos por el autor (E1/E4), 17 de diciembre de 2026
+
+Tabla `articles` y endpoints con sesión de autor: metadatos en JSON y contenido en **PDF** (BLOB en la misma base). Backend; la web (formulario de publicar y catálogo desde la base) viene después.
+
+**Comprobado:**
+
+- `pnpm test`: 127 pruebas de la API (19 nuevas). Cubren:
+  - `ArticleStore`: guarda y relee metadatos con sus listas (autores, referencias) y opcionales; adjunta un PDF y relee sus bytes (el BLOB no viaja en los metadatos); lista los artículos de un autor del más reciente al más antiguo e ignora los de otros; rechaza un artículo cuyo autor no existe (llave foránea).
+  - `POST /api/authors/articles`: publica metadatos con sesión válida (`201`, `hasPdf: false`), crea la identidad del autor en el primer alta ligada a la wallet del login, acota un precio fuera de rango a `[0.05, 2.00]` y aplica el precio por defecto si falta, y rechaza un cuerpo inválido (`400`).
+  - `PUT /api/authors/articles/:id/pdf`: sube el PDF de un artículo propio (`200`, `hasPdf: true`); rechaza un cuerpo que no es PDF (`400`), un artículo ajeno (`403`) y uno inexistente (`404`).
+  - `GET /api/authors/articles`: devuelve solo los artículos del autor con sesión, con su `hasPdf`, vacío si no ha publicado.
+  - Autorización: sin token `401 NO_AUTH`; con token de lectura (audiencia equivocada) `401 INVALID_AUTH`.
+  - Errores del body parser en JSON, no en HTML: un PDF que pasa de 15 MB responde `413 PDF_TOO_LARGE`, unos metadatos JSON demasiado grandes `413 PAYLOAD_TOO_LARGE` (sin el mensaje del PDF) y un cuerpo JSON roto `400 INVALID_JSON`, para que el formulario del autor pueda mostrar el mensaje.
+- Migración nueva (`articles`) sobre el mismo almacén SQLite, con `PRAGMA user_version`. `build` y `typecheck` en verde.
+
+**No comprobado:**
+
+- No hay formulario de publicar en la web todavía: estos endpoints aún no los llama el frontend.
+- El catálogo público sigue leyendo de `data/papers.json`; los artículos de la base todavía no aparecen ahí ni se pueden pagar, y todavía no hay una ruta que entregue el PDF al lector tras el pago. Es el siguiente paso (toca el flujo de pago, se coordina con el flujo del lector).
+- No se valida el PDF más allá de su firma `%PDF-` y el tope de 15 MB (no se revisa que no traiga contenido activo ni se rehace el archivo).
+
 ## Login y panel de autor en la web (#77), 17 de diciembre de 2026
 
 Frontend del acceso de autor (`/autor/login` y `/autor`), encima de los endpoints de #85.

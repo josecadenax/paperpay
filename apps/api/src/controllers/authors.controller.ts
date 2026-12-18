@@ -1,14 +1,19 @@
+import { randomUUID } from 'node:crypto';
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import {
+  AuthorArticle,
+  AuthorArticlesResponse,
   AuthorChallengeResponse,
   AuthorSessionResponse,
+  resolvePaperPriceUsdc,
   STELLAR_NETWORK_PASSPHRASE,
 } from '@paperpay/shared';
 import { jwtService } from '../services/jwt.service';
 import { sep10Service } from '../services/sep10.service';
 import { hasUsdcTrustline } from '../services/stellar-account.service';
 import { getAuthorStore } from '../store/authors.store';
+import { ArticleRecord, getArticleStore } from '../store/articles.store';
 
 // Las entradas externas se validan con zod antes de usarlas (AGENTS.md).
 const challengeSchema = z.object({
@@ -18,6 +23,50 @@ const challengeSchema = z.object({
 const sessionSchema = z.object({
   transaction: z.string().trim().min(1, 'Falta el reto firmado.'),
 });
+
+// Topes de tamaño para no aceptar cargas abusivas; el precio se acota aparte.
+const createArticleSchema = z.object({
+  title: z.string().trim().min(1, 'Falta el título.').max(300),
+  authors: z.array(z.string().trim().min(1)).min(1, 'Falta al menos un autor.').max(50),
+  abstract: z.string().trim().min(1, 'Falta el resumen.').max(5000),
+  publisher: z.string().trim().min(1, 'Falta la editorial.').max(200),
+  discipline: z.string().trim().max(120).optional(),
+  doi: z.string().trim().max(200).optional(),
+  previewSnippet: z.string().trim().min(1, 'Falta la vista previa.').max(2000),
+  references: z.array(z.string().trim().min(1)).max(500).default([]),
+  priceUsdc: z.number().positive().optional(),
+  authorDisplayName: z.string().trim().min(1).max(200).optional(),
+});
+
+// El PDF llega como cuerpo binario crudo; su firma empieza con "%PDF-".
+const PDF_MAGIC = Buffer.from('%PDF-');
+
+/** Mapea un artículo guardado a la forma que ve su autor (sin bytes del PDF ni wallet). */
+function toAuthorArticle(article: ArticleRecord): AuthorArticle {
+  return {
+    id: article.id,
+    title: article.title,
+    authors: article.authors,
+    abstract: article.abstract,
+    publisher: article.publisher,
+    discipline: article.discipline,
+    doi: article.doi,
+    previewSnippet: article.previewSnippet,
+    priceUsdc: article.priceUsdc,
+    pdfFilename: article.pdfFilename,
+    hasPdf: Boolean(article.pdfUploadedAt),
+    createdAt: article.createdAt,
+  };
+}
+
+/** Limpia un nombre de archivo propuesto: solo base, sin rutas, con extensión .pdf. */
+function safePdfFilename(raw: unknown, articleId: string): string {
+  if (typeof raw !== 'string' || raw.trim() === '') return `${articleId}.pdf`;
+  const base = raw.split(/[\\/]/).pop() ?? '';
+  const cleaned = base.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120);
+  if (cleaned === '' || cleaned === '.pdf') return `${articleId}.pdf`;
+  return cleaned.toLowerCase().endsWith('.pdf') ? cleaned : `${cleaned}.pdf`;
+}
 
 export class AuthorsController {
   /** Paso 1 del login: devuelve un reto SEP-10 para que la wallet lo firme. */
@@ -75,6 +124,90 @@ export class AuthorsController {
       authorId: author?.id,
       displayName: author?.displayName,
     };
+    res.status(200).json(response);
+  }
+
+  /**
+   * Publica un artículo del autor con sesión (E1/E4). La wallet viene del token
+   * (`res.locals.authorWallet`, puesta por requireAuthor). Si esa wallet aún no
+   * tiene fila de autor, se crea aquí: la identidad del autor es su wallet, así
+   * que el artículo queda ligado a ella y el 98% le llega sin pasos extra.
+   */
+  public postArticle(req: Request, res: Response): void {
+    const parsed = createArticleSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_BODY', message: parsed.error.issues[0]?.message ?? 'Cuerpo inválido.' });
+      return;
+    }
+
+    const wallet = res.locals.authorWallet as string;
+    const authorStore = getAuthorStore();
+    const author =
+      authorStore.findByWallet(wallet) ??
+      authorStore.upsert({
+        id: randomUUID(),
+        wallet,
+        displayName: parsed.data.authorDisplayName ?? parsed.data.publisher,
+      });
+
+    const article = getArticleStore().create({
+      authorId: author.id,
+      title: parsed.data.title,
+      authors: parsed.data.authors,
+      abstract: parsed.data.abstract,
+      publisher: parsed.data.publisher,
+      discipline: parsed.data.discipline,
+      doi: parsed.data.doi,
+      previewSnippet: parsed.data.previewSnippet,
+      references: parsed.data.references,
+      // El precio se acota al rango de micropago aunque venga fuera de banda.
+      priceUsdc: resolvePaperPriceUsdc(parsed.data.priceUsdc),
+    });
+
+    res.status(201).json(toAuthorArticle(article));
+  }
+
+  /**
+   * Sube (o reemplaza) el PDF de un artículo propio. El cuerpo es el PDF crudo
+   * (`Content-Type: application/pdf`), que `express.raw` deja en `req.body` como
+   * Buffer. Solo el autor dueño del artículo puede subirlo.
+   */
+  public putArticlePdf(req: Request, res: Response): void {
+    const wallet = res.locals.authorWallet as string;
+    const store = getArticleStore();
+    const article = store.getById(req.params.id);
+    if (!article) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'El artículo no existe.' });
+      return;
+    }
+
+    const author = getAuthorStore().findByWallet(wallet);
+    if (!author || article.authorId !== author.id) {
+      res.status(403).json({ error: 'NOT_OWNER', message: 'Este artículo no es tuyo.' });
+      return;
+    }
+
+    const bytes: unknown = req.body;
+    if (!Buffer.isBuffer(bytes) || bytes.byteLength === 0) {
+      res.status(400).json({ error: 'EMPTY_PDF', message: 'Falta el PDF o el Content-Type no es application/pdf.' });
+      return;
+    }
+    if (!bytes.subarray(0, PDF_MAGIC.length).equals(PDF_MAGIC)) {
+      res.status(400).json({ error: 'NOT_A_PDF', message: 'El archivo no es un PDF válido.' });
+      return;
+    }
+
+    const filename = safePdfFilename(req.query.filename, article.id);
+    const updated = store.attachPdf(article.id, bytes, filename);
+    res.status(200).json(toAuthorArticle(updated!));
+  }
+
+  /** Lista los artículos del autor con sesión, del más reciente al más antiguo. */
+  public getMyArticles(_req: Request, res: Response): void {
+    const wallet = res.locals.authorWallet as string;
+    const author = getAuthorStore().findByWallet(wallet);
+    const articles = author ? getArticleStore().listByAuthor(author.id) : [];
+    const response: AuthorArticlesResponse = { articles: articles.map(toAuthorArticle) };
     res.status(200).json(response);
   }
 }

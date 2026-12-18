@@ -82,6 +82,18 @@ Antes de abrir la sesión, la API exige que la wallet tenga **trustline de USDC*
 
 El servidor firma los retos con `SEP10_SERVER_SECRET` (llave `S...`). En desarrollo, sin esa variable se usa una llave efímera por proceso (los retos no sobreviven a un reinicio); en producción es obligatoria y la API no arranca sin ella.
 
+### Artículos del autor (E1/E4)
+
+Rutas con sesión de autor: exigen `Authorization: Bearer <token>` con la audiencia `author`. Un token de lectura responde `401`. El contenido es un **PDF**; los metadatos van en JSON y el PDF se sube en un segundo paso.
+
+| Solicitud | Respuesta |
+| --- | --- |
+| `POST /api/authors/articles` con los metadatos en JSON (título, autores, resumen, editorial, vista previa, referencias, `priceUsdc?`) | `201`: el artículo creado con `hasPdf: false`. El precio se acota al rango `[0.05, 2.00]`; ausente, el precio por defecto |
+| `PUT /api/authors/articles/:id/pdf` con el PDF crudo (`Content-Type: application/pdf`, `?filename=` opcional) | `200`: el artículo con `hasPdf: true`. `404` si el artículo no existe, `403` si no es del autor, `400` si el cuerpo no es un PDF, `413` si pasa de 15 MB |
+| `GET /api/authors/articles` | `200`: `{ articles }` del autor, del más reciente al más antiguo, cada uno con `hasPdf` |
+
+El artículo se liga al autor por `author_id`; su wallet de cobro se resuelve desde la tabla `authors`, no se copia. En el primer alta, si la wallet del token aún no tiene fila de autor, se crea con esa wallet como identidad y cuenta de cobro: así el 98% le llega sin un paso aparte para "fijar la wallet". El PDF se guarda como BLOB en la misma base (lo cubre el mismo respaldo), con tope de 15 MB y validación de la firma `%PDF-`.
+
 ## Modos de liquidación
 
 Por defecto la API intenta enviar la firma al URL configurado en `OPENZEPPELIN_CHANNELS_URL`. Exige una respuesta con `success: true` y un hash de 64 caracteres hexadecimales. **Ese contrato de integración no se ha probado con un pago real**; confirmar el formato y el endpoint del facilitador antes de usarlo.

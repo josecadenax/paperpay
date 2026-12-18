@@ -30,6 +30,32 @@ const MIGRATIONS: readonly string[] = [
      display_name  TEXT NOT NULL,
      created_at    TEXT NOT NULL
    ) STRICT;`,
+
+  // 3 · Artículos subidos por autores (E1/E4). Se ligan al autor por author_id;
+  // su wallet de cobro se resuelve desde `authors`, no se copia aquí. Las listas
+  // (autores que firman, referencias) se guardan como JSON en una sola columna.
+  // El contenido es un PDF: se guarda como BLOB en la misma base (lo respalda el
+  // mismo respaldo de la base) y se sube en un segundo paso, así que es nulo hasta
+  // entonces.
+  `CREATE TABLE articles (
+     id              TEXT PRIMARY KEY,
+     author_id       TEXT NOT NULL REFERENCES authors (id),
+     title           TEXT NOT NULL,
+     authors_json    TEXT NOT NULL,
+     abstract        TEXT NOT NULL,
+     publisher       TEXT NOT NULL,
+     discipline      TEXT,
+     doi             TEXT,
+     preview_snippet TEXT NOT NULL,
+     references_json TEXT NOT NULL,
+     price_usdc      REAL NOT NULL,
+     pdf_bytes       BLOB,
+     pdf_filename    TEXT,
+     pdf_size        INTEGER,
+     pdf_uploaded_at TEXT,
+     created_at      TEXT NOT NULL
+   ) STRICT;
+   CREATE INDEX articles_by_author ON articles (author_id);`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
