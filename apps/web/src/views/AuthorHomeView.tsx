@@ -34,7 +34,7 @@ export function AuthorHomeView() {
         // Un token caducado deja de servir: se cierra la sesión y se manda al login.
         if (err instanceof AuthorArticleError && err.kind === 'session') {
           clearAuthorSession()
-          router.replace('/autor/login')
+          router.replace('/author/login')
           return
         }
         setListState('error')
@@ -46,7 +46,7 @@ export function AuthorHomeView() {
   useEffect(() => {
     const saved = readAuthorSession()
     if (!saved) {
-      router.replace('/autor/login')
+      router.replace('/author/login')
       return
     }
     setSession(saved)
@@ -55,7 +55,7 @@ export function AuthorHomeView() {
 
   function handleLogout() {
     clearAuthorSession()
-    router.replace('/autor/login')
+    router.replace('/author/login')
   }
 
   if (!session) {
@@ -86,7 +86,7 @@ export function AuthorHomeView() {
       <div className="mb-4 flex items-center justify-between gap-4">
         <h2 className="font-display text-base font-semibold text-foreground">{authorHome.articlesTitle}</h2>
         <Link
-          href="/autor/publicar"
+          href="/author/publish"
           className="inline-flex min-h-[48px] items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
         >
           {authorHome.publishCta}

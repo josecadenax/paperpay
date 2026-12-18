@@ -61,7 +61,7 @@ export function AuthorPublishView() {
   useEffect(() => {
     const saved = readAuthorSession()
     if (!saved) {
-      router.replace('/autor/login')
+      router.replace('/author/login')
       return
     }
     setSession(saved)
@@ -71,7 +71,7 @@ export function AuthorPublishView() {
     const kind: ErrorKey = err instanceof AuthorArticleError ? err.kind : 'network'
     if (kind === 'session') {
       clearAuthorSession()
-      router.replace('/autor/login')
+      router.replace('/author/login')
       return
     }
     setErrorKey(kind)
@@ -148,7 +148,7 @@ export function AuthorPublishView() {
           <h1 className="mb-2 font-display text-2xl font-semibold text-foreground">{authorPublish.successTitle}</h1>
           <p className="mb-6 text-sm text-muted-foreground">{authorPublish.successBody}</p>
           <Link
-            href="/autor"
+            href="/author"
             className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
           >
             {authorPublish.goToPanel}
@@ -165,7 +165,7 @@ export function AuthorPublishView() {
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
-      <Link href="/autor" className="mb-6 inline-block text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/author" className="mb-6 inline-block text-sm text-muted-foreground hover:text-foreground">
         {authorPublish.back}
       </Link>
       <h1 className="mb-1 font-display text-3xl font-semibold text-foreground">{authorPublish.title}</h1>

@@ -21,7 +21,7 @@ export function AuthorLoginView() {
 
   // Si ya hay sesión abierta, el login no es el destino: va directo al panel.
   useEffect(() => {
-    if (readAuthorSession()) router.replace('/autor')
+    if (readAuthorSession()) router.replace('/author')
   }, [router])
 
   async function handleLogin() {
@@ -31,7 +31,7 @@ export function AuthorLoginView() {
       setStatus('awaitingSignature')
       await loginAuthorWithFreighter()
       setStatus('verifying')
-      router.replace('/autor')
+      router.replace('/author')
     } catch (err) {
       setErrorCode(err instanceof PaywallError ? err.code : 'PAYMENT_FAILED')
       setStatus('error')

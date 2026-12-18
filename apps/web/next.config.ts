@@ -14,6 +14,15 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${apiProxyTarget}/api/:path*` }]
   },
+  // Las rutas del autor pasaron de español a inglés; las viejas ya estaban en
+  // producción, así que se redirigen para no romper enlaces guardados.
+  async redirects() {
+    return [
+      { source: '/autor', destination: '/author', permanent: true },
+      { source: '/autor/login', destination: '/author/login', permanent: true },
+      { source: '/autor/publicar', destination: '/author/publish', permanent: true },
+    ]
+  },
 }
 
 export default nextConfig

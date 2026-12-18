@@ -2,14 +2,14 @@
 
 ## Publicar artículo y panel del autor en la web (E1/E4), 18 de diciembre de 2026
 
-Formulario de publicar (`/autor/publicar`) y panel con "mis artículos" (`/autor`), sobre los endpoints de `#87`. La web no tiene pruebas automáticas; se probó a mano.
+Formulario de publicar (`/author/publish`) y panel con "mis artículos" (`/author`), sobre los endpoints de `#87`. La web no tiene pruebas automáticas; se probó a mano.
 
 **Comprobado (a mano, con el dev server):**
 
 - `typecheck` y `build:shared` en verde.
-- `/autor/publicar`: el formulario renderiza en escritorio y en móvil (375 px), sin scroll horizontal. Campos con `label`, pistas, y el selector de PDF (`accept="application/pdf"`).
+- `/author/publish`: el formulario renderiza en escritorio y en móvil (375 px), sin scroll horizontal. Campos con `label`, pistas, y el selector de PDF (`accept="application/pdf"`).
 - Validación en el cliente: enviar sin PDF muestra la alerta "El archivo no es un PDF" (`role="alert"`) y el botón cambia su acción; no se llama a la API. El precio arranca en `0.50` y acota el rango `[0.05, 2.00]`.
-- `/autor`: el panel muestra la wallet de cobro, el botón de publicar y la lista de artículos con su chip (`PDF listo` / `Falta el PDF`) y precio. Estados de carga, vacío y error cubiertos. La lista se verificó con una respuesta simulada en el navegador (solo para el render; no prueba el backend). Sin errores de consola.
+- `/author`: el panel muestra la wallet de cobro, el botón de publicar y la lista de artículos con su chip (`PDF listo` / `Falta el PDF`) y precio. Estados de carga, vacío y error cubiertos. La lista se verificó con una respuesta simulada en el navegador (solo para el render; no prueba el backend). Sin errores de consola.
 
 **No comprobado:**
 
@@ -78,13 +78,13 @@ Tabla `articles` y endpoints con sesión de autor: metadatos en JSON y contenido
 
 ## Login y panel de autor en la web (#77), 17 de diciembre de 2026
 
-Frontend del acceso de autor (`/autor/login` y `/autor`), encima de los endpoints de #85.
+Frontend del acceso de autor (`/author/login` y `/author`), encima de los endpoints de #85.
 
 **Comprobado a mano, con Freighter en Testnet:**
 
-- Flujo completo de punta a punta con una wallet real: conectar, firmar el reto, abrir la sesión y aterrizar en `/autor`. La wallet necesitó activar la trustline de USDC antes de pasar el guard.
-- Guard del panel: entrar a `/autor` sin sesión redirige a `/autor/login`.
-- El login no es un destino: con sesión guardada, `/autor/login` rebota a `/autor`.
+- Flujo completo de punta a punta con una wallet real: conectar, firmar el reto, abrir la sesión y aterrizar en `/author`. La wallet necesitó activar la trustline de USDC antes de pasar el guard.
+- Guard del panel: entrar a `/author` sin sesión redirige a `/author/login`.
+- El login no es un destino: con sesión guardada, `/author/login` rebota a `/author`.
 - Cerrar sesión limpia el almacenamiento y vuelve al login.
 - El reto firmado no se envía a la red: no aparece en Stellar Expert ni paga comisión.
 - `pnpm --filter @paperpay/web typecheck` y `build` en verde. Revisado a 390 px, sin scroll horizontal; botón de 48 px.
