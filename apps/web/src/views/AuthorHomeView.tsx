@@ -1,39 +1,64 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import type { AuthorArticle } from '@paperpay/shared'
 import { COPY } from '@/lib/copy'
 import { clearAuthorSession, readAuthorSession, type AuthorSession } from '@/services/authorSession'
+import { AuthorArticleError, listMyArticles } from '@/services/authorArticles'
 
 const cardClass = 'rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]'
 
+type ListState = 'loading' | 'ready' | 'error'
+
 /*
- * Casa del autor tras iniciar sesión (E5, #77). Por ahora muestra la sesión y un
- * estado vacío; la publicación de artículos y el cobro llegan en el siguiente paso (E4).
+ * Casa del autor tras iniciar sesión (E5/E4). Muestra la wallet de cobro y lista
+ * sus artículos (vacío mientras no publique), con acceso a publicar uno nuevo.
  * Si no hay sesión guardada, manda al login: esta ruta no se ve sin identidad probada.
  */
 export function AuthorHomeView() {
   const { authorHome } = COPY
   const router = useRouter()
   const [session, setSession] = useState<AuthorSession | null>(null)
-  const [ready, setReady] = useState(false)
+  const [articles, setArticles] = useState<AuthorArticle[]>([])
+  const [listState, setListState] = useState<ListState>('loading')
+
+  const loadArticles = useCallback(
+    async (token: string) => {
+      setListState('loading')
+      try {
+        setArticles(await listMyArticles(token))
+        setListState('ready')
+      } catch (err) {
+        // Un token caducado deja de servir: se cierra la sesión y se manda al login.
+        if (err instanceof AuthorArticleError && err.kind === 'session') {
+          clearAuthorSession()
+          router.replace('/author/login')
+          return
+        }
+        setListState('error')
+      }
+    },
+    [router],
+  )
 
   useEffect(() => {
     const saved = readAuthorSession()
     if (!saved) {
-      router.replace('/autor/login')
+      router.replace('/author/login')
       return
     }
     setSession(saved)
-    setReady(true)
-  }, [router])
+    void loadArticles(saved.token)
+  }, [router, loadArticles])
 
   function handleLogout() {
     clearAuthorSession()
-    router.replace('/autor/login')
+    router.replace('/author/login')
   }
 
-  if (!ready || !session) {
+  if (!session) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-16 sm:px-6" aria-busy="true">
         <p className="text-sm text-muted-foreground">{authorHome.loading}</p>
@@ -58,11 +83,66 @@ export function AuthorHomeView() {
         <p className="font-mono text-sm break-all text-foreground">{session.wallet}</p>
       </div>
 
-      <div className={`${cardClass} mb-8 p-6`}>
-        <h2 className="mb-2 font-display text-base font-semibold text-foreground">{authorHome.emptyTitle}</h2>
-        <p className="mb-2 text-sm text-muted-foreground">{authorHome.emptyBody}</p>
-        <p className="text-xs text-muted-foreground">{authorHome.comingSoon}</p>
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <h2 className="font-display text-base font-semibold text-foreground">{authorHome.articlesTitle}</h2>
+        <Link
+          href="/author/publish"
+          className="inline-flex min-h-[48px] items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+        >
+          {authorHome.publishCta}
+        </Link>
       </div>
+
+      {listState === 'loading' && (
+        <div className={`${cardClass} mb-8 p-6`} aria-busy="true">
+          <p className="text-sm text-muted-foreground">{authorHome.loading}</p>
+        </div>
+      )}
+
+      {listState === 'error' && (
+        <div className={`${cardClass} mb-8 p-6`} role="alert">
+          <p className="mb-3 text-sm text-muted-foreground">{authorHome.listError}</p>
+          <button
+            type="button"
+            onClick={() => void loadArticles(session.token)}
+            className="min-h-[44px] rounded-xl border border-border px-5 text-sm font-medium text-foreground transition-colors hover:border-border-strong"
+          >
+            {authorHome.retry}
+          </button>
+        </div>
+      )}
+
+      {listState === 'ready' && articles.length === 0 && (
+        <div className={`${cardClass} mb-8 p-6`}>
+          <h3 className="mb-2 font-display text-base font-semibold text-foreground">{authorHome.emptyTitle}</h3>
+          <p className="text-sm text-muted-foreground">{authorHome.emptyBody}</p>
+        </div>
+      )}
+
+      {listState === 'ready' && articles.length > 0 && (
+        <ul className="mb-8 flex flex-col gap-3">
+          {articles.map((article) => (
+            <li key={article.id} className={`${cardClass} p-5`}>
+              <div className="mb-2 flex items-start justify-between gap-3">
+                <h3 className="font-display text-base font-semibold text-foreground">{article.title}</h3>
+                <span
+                  className={`inline-flex flex-shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold ${
+                    article.hasPdf
+                      ? 'bg-success-bg text-success-strong'
+                      : 'border border-border text-muted-foreground'
+                  }`}
+                >
+                  {article.hasPdf ? authorHome.pdfReady : authorHome.pdfPending}
+                </span>
+              </div>
+              <p className="mb-3 line-clamp-2 text-sm text-muted-foreground">{article.abstract}</p>
+              <p className="text-xs text-muted-foreground">
+                {authorHome.priceLabel}: <span className="font-mono text-foreground">${article.priceUsdc.toFixed(2)} USDC</span>
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <button
         type="button"

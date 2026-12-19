@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { COPY } from '@/lib/copy'
-import { formatLongDate, formatShortDateTime } from '@/lib/format'
+import { formatLongDate, formatShortDateTime, formatUsdc } from '@/lib/format'
 import type { PaperPreview } from '@/lib/types'
 import { DisciplineChip } from './DisciplineChip'
 import { DisciplineCover } from './DisciplineCover'
@@ -34,7 +34,7 @@ export function PaperCard({ paper, accessUntil }: Props) {
               {COPY.home.purchased}
             </span>
           ) : (
-            <UsdcChip size="sm" />
+            <UsdcChip size="sm" amount={formatUsdc(paper.priceUsdc)} />
           )}
         </span>
       </Link>
@@ -79,7 +79,7 @@ export function PaperCard({ paper, accessUntil }: Props) {
               : 'bg-primary text-primary-foreground hover:bg-primary-hover'
           }`}
         >
-          {purchased ? COPY.home.readNow : `${COPY.home.readFor} $0.50`}
+          {purchased ? COPY.home.readNow : `${COPY.home.readFor} $${paper.priceUsdc.toFixed(2)}`}
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
             <path d="M3 7h8M7 3l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

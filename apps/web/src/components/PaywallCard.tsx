@@ -1,6 +1,7 @@
 import { COPY } from '@/lib/copy'
+import { formatUsdc, formatUsdcPrice } from '@/lib/format'
 import type { PaywallErrorCode, PaywallState, TxReceipt } from '@/lib/types'
-import { ErrorAlert } from './ErrorAlert'
+import { ErrorAlert, type ErrorInfo } from './ErrorAlert'
 import { PaymentStepper } from './PaymentStepper'
 import { TxReceiptCard } from './TxReceipt'
 import { UsdcChip } from './UsdcChip'
@@ -10,12 +11,24 @@ interface Props {
   errorCode: PaywallErrorCode | null
   receipt: TxReceipt | null
   simulated: boolean
+  // Precio real del artículo (USDC): lo que se muestra es lo que cobra el 402.
+  priceUsdc: number
   onPay: () => void
   onRetry: () => void
 }
 
 const isProcessing = (state: PaywallState) =>
   state === 'connecting' || state === 'awaitingSignature' || state === 'settling'
+
+// El error de fondos insuficientes dice el monto real del artículo.
+function paywallErrorMessages(priceUsdc: number): Partial<Record<PaywallErrorCode, ErrorInfo>> {
+  return {
+    INSUFFICIENT_FUNDS: {
+      ...COPY.errors.INSUFFICIENT_FUNDS,
+      description: `${COPY.paywall.insufficientFundsPrefix} ${formatUsdc(priceUsdc)} ${COPY.paywall.insufficientFundsSuffix}`,
+    },
+  }
+}
 
 function LockIcon({ size = 16 }: { size?: number }) {
   return (
@@ -26,7 +39,7 @@ function LockIcon({ size = 16 }: { size?: number }) {
   )
 }
 
-function PayButton({ onPay }: { onPay: () => void }) {
+function PayButton({ priceUsdc, onPay }: { priceUsdc: number; onPay: () => void }) {
   return (
     <button
       type="button"
@@ -34,12 +47,12 @@ function PayButton({ onPay }: { onPay: () => void }) {
       className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-primary py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
     >
       <LockIcon />
-      {COPY.paywall.ctaButton}
+      {`${COPY.paywall.ctaPrefix} ${formatUsdcPrice(priceUsdc)}`}
     </button>
   )
 }
 
-export function PaywallCard({ state, errorCode, receipt, simulated, onPay, onRetry }: Props) {
+export function PaywallCard({ state, errorCode, receipt, simulated, priceUsdc, onPay, onRetry }: Props) {
   if (state === 'unlocked' && receipt) return <TxReceiptCard receipt={receipt} simulated={simulated} />
 
   return (
@@ -50,21 +63,21 @@ export function PaywallCard({ state, errorCode, receipt, simulated, onPay, onRet
             <LockIcon size={20} />
             <span className="text-sm font-semibold">{COPY.paywall.locked}</span>
           </div>
-          <UsdcChip />
+          <UsdcChip amount={formatUsdc(priceUsdc)} />
         </div>
         <p className="mt-1 text-xs text-muted-foreground">{COPY.paywall.accessLabel}</p>
       </div>
 
       <div className="space-y-4 px-6 py-5">
         {state === 'error' && errorCode ? (
-          <ErrorAlert code={errorCode} onAction={onRetry} />
+          <ErrorAlert code={errorCode} onAction={onRetry} messages={paywallErrorMessages(priceUsdc)} />
         ) : isProcessing(state) ? (
-          <PaymentStepper state={state} />
+          <PaymentStepper state={state} priceUsdc={priceUsdc} />
         ) : (
           <>
             <div className="flex items-center justify-between rounded-xl bg-muted px-4 py-3">
               <div>
-                <p className="font-display text-2xl font-semibold text-foreground">{COPY.paywall.price}</p>
+                <p className="font-display text-2xl font-semibold text-foreground">{formatUsdcPrice(priceUsdc)}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">{COPY.paywall.priceBreakdown}</p>
               </div>
               <div className="text-right text-xs text-muted-foreground">
@@ -82,7 +95,7 @@ export function PaywallCard({ state, errorCode, receipt, simulated, onPay, onRet
               ))}
             </ul>
 
-            <PayButton onPay={onPay} />
+            <PayButton priceUsdc={priceUsdc} onPay={onPay} />
             <p className="text-center text-xs text-muted-foreground">{COPY.paywall.microcopy}</p>
           </>
         )}
@@ -91,24 +104,24 @@ export function PaywallCard({ state, errorCode, receipt, simulated, onPay, onRet
   )
 }
 
-export function PaywallBarMobile({ state, errorCode, onPay, onRetry }: Props) {
+export function PaywallBarMobile({ state, errorCode, priceUsdc, onPay, onRetry }: Props) {
   if (state === 'unlocked') return null
 
   return (
     <div className="fixed right-0 bottom-0 left-0 z-40 border-t border-border bg-card px-4 pt-4 pb-6 shadow-[var(--shadow-paywall)]">
       {state === 'error' && errorCode ? (
-        <ErrorAlert code={errorCode} onAction={onRetry} />
+        <ErrorAlert code={errorCode} onAction={onRetry} messages={paywallErrorMessages(priceUsdc)} />
       ) : isProcessing(state) ? (
-        <PaymentStepper state={state} />
+        <PaymentStepper state={state} priceUsdc={priceUsdc} />
       ) : (
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2">
-              <UsdcChip />
+              <UsdcChip amount={formatUsdc(priceUsdc)} />
               <span className="text-sm font-semibold text-foreground">{COPY.paywall.accessLabel}</span>
             </div>
           </div>
-          <PayButton onPay={onPay} />
+          <PayButton priceUsdc={priceUsdc} onPay={onPay} />
           <p className="text-center text-xs text-muted-foreground">{COPY.paywall.microcopy}</p>
         </div>
       )}

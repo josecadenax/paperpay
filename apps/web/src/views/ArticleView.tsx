@@ -13,7 +13,7 @@ import { Toast } from '@/components/Toast'
 import { UsdcChip } from '@/components/UsdcChip'
 import { usePaywall } from '@/hooks/usePaywall'
 import { COPY } from '@/lib/copy'
-import { formatLongDate } from '@/lib/format'
+import { formatLongDate, formatUsdc } from '@/lib/format'
 import type { PaperPreview } from '@/lib/types'
 import { getPaper, isSimulatedTx } from '@/services/paperpay'
 import { isPollarAvailable } from '@/services/walletMode'
@@ -135,6 +135,7 @@ export function ArticleView({ paperId }: { paperId: string }) {
     errorCode,
     receipt,
     simulated: receipt ? isSimulatedTx(receipt.txHash) : true,
+    priceUsdc: preview.priceUsdc,
     onPay: () => setShowModal(true),
     onRetry: retry,
   }
@@ -148,7 +149,7 @@ export function ArticleView({ paperId }: { paperId: string }) {
           <article className="min-w-0">
             <div className="mb-6 flex flex-wrap items-center gap-3">
               {preview.discipline && <DisciplineChip discipline={preview.discipline} />}
-              <UsdcChip />
+              <UsdcChip amount={formatUsdc(preview.priceUsdc)} />
               {isUnlocked && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-success-bg px-3 py-1 text-xs font-semibold text-success-strong">
                   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
@@ -257,6 +258,7 @@ export function ArticleView({ paperId }: { paperId: string }) {
         (pollar ? (
           <WalletChoiceModal
             paperId={paperId}
+            priceUsdc={preview.priceUsdc}
             onClose={() => setShowModal(false)}
             onState={forceState}
             onUnlocked={(fullPaper, txReceipt) => {
