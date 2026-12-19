@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePollarCheckout } from '@/hooks/usePollarCheckout'
 import { COPY } from '@/lib/copy'
+import { formatUsdc } from '@/lib/format'
 import type { PaperFull, PaywallErrorCode, PaywallState, TxReceipt } from '@/lib/types'
 import { getPaymentTerms, persistVerifiedAccess } from '@/services/apiBackend'
 import { setWalletMode } from '@/services/walletMode'
@@ -11,6 +12,8 @@ import { PollarConnect } from './PollarConnect'
 
 interface Props {
   paperId: string
+  // Precio real del artículo (USDC): el modal muestra lo que el 402 cobra.
+  priceUsdc: number
   onClose: () => void
   onState: (state: PaywallState) => void
   onUnlocked: (paper: PaperFull, receipt: TxReceipt) => void
@@ -31,7 +34,7 @@ function errorCodeFor(message: string): PaywallErrorCode {
 // Selector de wallet (v2): ofrece Pollar (login social, wallet embebida) y Freighter
 // (wallet propia, self-custody) en el mismo modal. Solo se monta cuando Pollar está
 // disponible (hay publishable key → provider activo), así usePollar tiene su contexto.
-export function WalletChoiceModal({ paperId, onClose, onState, onUnlocked, onError, onFreighter }: Props) {
+export function WalletChoiceModal({ paperId, priceUsdc, onClose, onState, onUnlocked, onError, onFreighter }: Props) {
   const { isAuthenticated, address, pay } = usePollarCheckout(paperId)
   const [busy, setBusy] = useState(false)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -105,7 +108,7 @@ export function WalletChoiceModal({ paperId, onClose, onState, onUnlocked, onErr
         </div>
 
         <h2 id="wallet-choice-title" className="mb-2 font-display text-xl font-semibold text-foreground">
-          Paga 0.50 USDC para leer
+          {`${COPY.wallet.payPrefix} ${formatUsdc(priceUsdc)} ${COPY.wallet.payReadSuffix}`}
         </h2>
         <p className="mb-6 text-sm leading-relaxed text-muted-foreground">
           Elige cómo pagar. Con Pollar entras con tu cuenta y listo; con Freighter usas tu propia wallet de Stellar.
@@ -135,7 +138,7 @@ export function WalletChoiceModal({ paperId, onClose, onState, onUnlocked, onErr
                 disabled={busy}
                 className="min-h-[44px] w-full rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
               >
-                {busy ? 'Verificando tu pago…' : 'Pagar 0.50 USDC'}
+                {busy ? 'Verificando tu pago…' : `${COPY.wallet.payCta} ${formatUsdc(priceUsdc)}`}
               </button>
               {busy && (
                 <p className="text-center text-xs text-muted-foreground">

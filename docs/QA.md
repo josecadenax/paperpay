@@ -1,5 +1,33 @@
 # Estado de QA
 
+## Publicar artículo y panel del autor en la web (E1/E4), 18 de diciembre de 2026
+
+Formulario de publicar (`/author/publish`) y panel con "mis artículos" (`/author`), sobre los endpoints de `#87`. La web no tiene pruebas automáticas; se probó a mano.
+
+**Comprobado (a mano, con el dev server):**
+
+- `typecheck` y `build:shared` en verde.
+- **Flujo completo real con Freighter en local (testnet):** login SEP-10, publicar metadatos, subir el PDF y verlo en el panel. En la base quedó el artículo con su PDF (BLOB, 21 KB) y la identidad del autor creada desde la wallet del login, ligada al artículo por `author_id` (la wallet de cobro es la del autor, no la tesorería).
+- `/author/publish`: el formulario renderiza en escritorio y en móvil (375 px), sin scroll horizontal. Campos con `label`, pistas, y el selector de PDF (`accept="application/pdf"`).
+- Validación en el cliente: el botón "Publicar" queda deshabilitado hasta tener los obligatorios (título, autores, resumen, editorial, vista previa y PDF), con una pista que lista lo que falta. Un rechazo del servidor muestra su mensaje puntual (ej. "Falta el título"); un error de servidor no se confunde con uno de datos. El precio arranca en `0.50` y acota el rango `[0.05, 2.00]`.
+- `/author`: el panel muestra la wallet de cobro, el botón de publicar y la lista de artículos con su chip (`PDF listo` / `Falta el PDF`) y precio. Estados de carga, vacío y error cubiertos. Sin errores de consola.
+
+**No comprobado:**
+
+- El flujo completo en `paperpay.press` (prod): pendiente, incluido el límite de 4.5 MB del rewrite de Vercel.
+- El límite de 4.5 MB del rewrite de Vercel para la subida del PDF (nota 2 de Fer): se prueba ya desplegado con un PDF de 5–10 MB. Si corta, se apunta `NEXT_PUBLIC_API_DIRECT_URL` al origen de la API (el PUT va directo; el CORS ya lo permite).
+
+## Precio por artículo en la web (#81), 18 de diciembre de 2026
+
+La web mostraba `$0.50` fijo en varios lugares; ahora lee el `priceUsdc` real del artículo (el mismo que cobra el 402). Cambia la tarjeta del catálogo, el chip de la ficha, el paywall (precio grande, botón y barra móvil) y el modal de pago con Pollar. El hero de la portada mantiene el `$0.50` como ejemplo de marketing, no ligado a un artículo.
+
+También se corrigieron tres textos del flujo de pago que decían `$0.50` fijo: la garantía del stepper y el error de fondos insuficientes ahora muestran el precio real del artículo, y el paso "Firma en tu wallet" ya no repite el monto (sale arriba, en la garantía y en el botón).
+
+**Comprobado (a mano, con el dev server):**
+
+- `typecheck` en verde.
+- Con un artículo a `1.25` USDC (precio de prueba en el catálogo): la tarjeta dice "Leer por $1.25", la ficha y el paywall muestran "1.25 USDC" y el botón "Leer por $1.25 USDC". Lo mostrado coincide con el monto del 402.
+
 ## Identidad del autor con SEP-10 (#77), 16 de diciembre de 2026
 
 **Comprobado:**
@@ -36,7 +64,6 @@ Los artículos que suben los autores (#87) entran al catálogo público en cuant
 - El pago real con Freighter de un artículo de autor (necesita la API desplegada con la migración 3 y una wallet de autor con trustline). En local el acceso se dio con un token emitido a mano.
 - El clic en «Abrir PDF» en un navegador real (en headless solo se comprobó que el PDF se descargó y el bloque quedó listo).
 - El tope de cuerpo del proxy de Vercel también aplica a respuestas: un PDF grande podría no pasar por `paperpay.press/api/*`. Probarlo junto con el formulario de publicar.
-- La web todavía muestra el precio fijo de 0.50 USDC en el paywall aunque el artículo cueste otro monto (#81); el cobro y el recibo sí usan el precio del artículo.
 - Pollar sigue pagando directo a la tesorería, también en los artículos de autor.
 
 ## Alta de artículos por el autor (E1/E4), 17 de diciembre de 2026
@@ -62,13 +89,13 @@ Tabla `articles` y endpoints con sesión de autor: metadatos en JSON y contenido
 
 ## Login y panel de autor en la web (#77), 17 de diciembre de 2026
 
-Frontend del acceso de autor (`/autor/login` y `/autor`), encima de los endpoints de #85.
+Frontend del acceso de autor (`/author/login` y `/author`), encima de los endpoints de #85.
 
 **Comprobado a mano, con Freighter en Testnet:**
 
-- Flujo completo de punta a punta con una wallet real: conectar, firmar el reto, abrir la sesión y aterrizar en `/autor`. La wallet necesitó activar la trustline de USDC antes de pasar el guard.
-- Guard del panel: entrar a `/autor` sin sesión redirige a `/autor/login`.
-- El login no es un destino: con sesión guardada, `/autor/login` rebota a `/autor`.
+- Flujo completo de punta a punta con una wallet real: conectar, firmar el reto, abrir la sesión y aterrizar en `/author`. La wallet necesitó activar la trustline de USDC antes de pasar el guard.
+- Guard del panel: entrar a `/author` sin sesión redirige a `/author/login`.
+- El login no es un destino: con sesión guardada, `/author/login` rebota a `/author`.
 - Cerrar sesión limpia el almacenamiento y vuelve al login.
 - El reto firmado no se envía a la red: no aparece en Stellar Expert ni paga comisión.
 - `pnpm --filter @paperpay/web typecheck` y `build` en verde. Revisado a 390 px, sin scroll horizontal; botón de 48 px.
