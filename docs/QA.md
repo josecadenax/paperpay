@@ -21,6 +21,8 @@ Formulario de publicar (`/author/publish`) y panel con "mis artículos" (`/autho
 
 La web mostraba `$0.50` fijo en varios lugares; ahora lee el `priceUsdc` real del artículo (el mismo que cobra el 402). Cambia la tarjeta del catálogo, el chip de la ficha, el paywall (precio grande, botón y barra móvil) y el modal de pago con Pollar. El hero de la portada mantiene el `$0.50` como ejemplo de marketing, no ligado a un artículo.
 
+También se corrigieron tres textos del flujo de pago que decían `$0.50` fijo: la garantía del stepper y el error de fondos insuficientes ahora muestran el precio real del artículo, y el paso "Firma en tu wallet" ya no repite el monto (sale arriba, en la garantía y en el botón).
+
 **Comprobado (a mano, con el dev server):**
 
 - `typecheck` en verde.
@@ -62,7 +64,6 @@ Los artículos que suben los autores (#87) entran al catálogo público en cuant
 - El pago real con Freighter de un artículo de autor (necesita la API desplegada con la migración 3 y una wallet de autor con trustline). En local el acceso se dio con un token emitido a mano.
 - El clic en «Abrir PDF» en un navegador real (en headless solo se comprobó que el PDF se descargó y el bloque quedó listo).
 - El tope de cuerpo del proxy de Vercel también aplica a respuestas: un PDF grande podría no pasar por `paperpay.press/api/*`. Probarlo junto con el formulario de publicar.
-- La web todavía muestra el precio fijo de 0.50 USDC en el paywall aunque el artículo cueste otro monto (#81); el cobro y el recibo sí usan el precio del artículo.
 - Pollar sigue pagando directo a la tesorería, también en los artículos de autor.
 
 ## Alta de artículos por el autor (E1/E4), 17 de diciembre de 2026
