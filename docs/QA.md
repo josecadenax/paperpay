@@ -1,5 +1,18 @@
 # Estado de QA
 
+## Completar, editar y borrar artículos desde el panel (E1/E4), 19 de diciembre de 2026
+
+El panel del autor gana tres acciones por artículo: subir el PDF que falte, editar los metadatos (`/author/articles/[id]/edit`, reusa los campos del formulario de publicar) y borrar. En la API, endpoints nuevos `PATCH` y `DELETE /api/authors/articles/:id`, ambos con verificación de dueño; la subida del PDF reusa el `PUT` que ya existía (`#87`). El `AuthorArticle` ahora incluye `references` para poder prellenar el formulario de edición.
+
+**Comprobado:**
+
+- API: `pnpm test` en verde (140/140), con pruebas nuevas de editar (acota el precio, deja intactos los campos ausentes, borra `discipline`/`doi` vacíos, rechaza vaciar un obligatorio) y borrar (204, `403` de no dueño, `404` de inexistente, y que desaparece de la lista). `typecheck`/`build` de API y web en verde.
+- Flujo real con Freighter en local (testnet): un artículo sin PDF se completó con "Subir PDF" y pasó a "PDF listo"; se editaron sus metadatos (disciplina y DOI) y el cambio quedó en la base; se borró un artículo y desapareció de la lista y de la base.
+
+**No comprobado:**
+
+- El flujo en `paperpay.press` (prod): pendiente del despliegue de la API con la migración 3.
+
 ## Publicar artículo y panel del autor en la web (E1/E4), 18 de diciembre de 2026
 
 Formulario de publicar (`/author/publish`) y panel con "mis artículos" (`/author`), sobre los endpoints de `#87`. La web no tiene pruebas automáticas; se probó a mano.
