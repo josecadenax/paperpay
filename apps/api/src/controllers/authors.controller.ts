@@ -13,7 +13,7 @@ import { jwtService } from '../services/jwt.service';
 import { sep10Service } from '../services/sep10.service';
 import { hasUsdcTrustline } from '../services/stellar-account.service';
 import { getAuthorStore } from '../store/authors.store';
-import { ArticleRecord, getArticleStore } from '../store/articles.store';
+import { ArticleRecord, ArticleUpdate, getArticleStore } from '../store/articles.store';
 
 // Las entradas externas se validan con zod antes de usarlas (AGENTS.md).
 const challengeSchema = z.object({
@@ -38,6 +38,19 @@ const createArticleSchema = z.object({
   authorDisplayName: z.string().trim().min(1).max(200).optional(),
 });
 
+// Edición: mismos campos que el alta pero todos opcionales; sin PDF ni dueño.
+const updateArticleSchema = z.object({
+  title: z.string().trim().min(1, 'Falta el título.').max(300).optional(),
+  authors: z.array(z.string().trim().min(1)).min(1, 'Falta al menos un autor.').max(50).optional(),
+  abstract: z.string().trim().min(1, 'Falta el resumen.').max(5000).optional(),
+  publisher: z.string().trim().min(1, 'Falta la editorial.').max(200).optional(),
+  discipline: z.string().trim().max(120).optional(),
+  doi: z.string().trim().max(200).optional(),
+  previewSnippet: z.string().trim().min(1, 'Falta la vista previa.').max(2000).optional(),
+  references: z.array(z.string().trim().min(1)).max(500).optional(),
+  priceUsdc: z.number().positive().optional(),
+});
+
 // El PDF llega como cuerpo binario crudo; su firma empieza con "%PDF-".
 const PDF_MAGIC = Buffer.from('%PDF-');
 
@@ -52,6 +65,7 @@ function toAuthorArticle(article: ArticleRecord): AuthorArticle {
     discipline: article.discipline,
     doi: article.doi,
     previewSnippet: article.previewSnippet,
+    references: article.references,
     priceUsdc: article.priceUsdc,
     pdfFilename: article.pdfFilename,
     hasPdf: Boolean(article.pdfUploadedAt),
@@ -168,24 +182,72 @@ export class AuthorsController {
   }
 
   /**
+   * Devuelve el artículo de `:id` solo si existe y es del autor con sesión. Si no,
+   * responde 404 o 403 y devuelve `null`: quien llama corta sin volver a validar.
+   */
+  private requireOwnArticle(req: Request, res: Response): ArticleRecord | null {
+    const article = getArticleStore().getById(req.params.id);
+    if (!article) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'El artículo no existe.' });
+      return null;
+    }
+    const wallet = res.locals.authorWallet as string;
+    const author = getAuthorStore().findByWallet(wallet);
+    if (!author || article.authorId !== author.id) {
+      res.status(403).json({ error: 'NOT_OWNER', message: 'Este artículo no es tuyo.' });
+      return null;
+    }
+    return article;
+  }
+
+  /**
+   * Edita los metadatos de un artículo propio (sin tocar el PDF). Campos ausentes
+   * se mantienen; `discipline`/`doi` en blanco se borran; el precio se acota.
+   */
+  public patchArticle(req: Request, res: Response): void {
+    const article = this.requireOwnArticle(req, res);
+    if (!article) return;
+
+    const parsed = updateArticleSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'INVALID_BODY', message: parsed.error.issues[0]?.message ?? 'Cuerpo inválido.' });
+      return;
+    }
+
+    const data = parsed.data;
+    const patch: ArticleUpdate = {};
+    if ('title' in data) patch.title = data.title;
+    if ('authors' in data) patch.authors = data.authors;
+    if ('abstract' in data) patch.abstract = data.abstract;
+    if ('publisher' in data) patch.publisher = data.publisher;
+    if ('previewSnippet' in data) patch.previewSnippet = data.previewSnippet;
+    if ('references' in data) patch.references = data.references;
+    // Opcionales: la clave presente con valor vacío los borra (queda en null).
+    if ('discipline' in data) patch.discipline = data.discipline ? data.discipline : undefined;
+    if ('doi' in data) patch.doi = data.doi ? data.doi : undefined;
+    if ('priceUsdc' in data) patch.priceUsdc = resolvePaperPriceUsdc(data.priceUsdc);
+
+    const updated = getArticleStore().update(article.id, patch);
+    res.status(200).json(toAuthorArticle(updated!));
+  }
+
+  /** Borra un artículo propio (con su PDF). */
+  public deleteArticle(req: Request, res: Response): void {
+    const article = this.requireOwnArticle(req, res);
+    if (!article) return;
+    getArticleStore().delete(article.id);
+    res.status(204).send();
+  }
+
+  /**
    * Sube (o reemplaza) el PDF de un artículo propio. El cuerpo es el PDF crudo
    * (`Content-Type: application/pdf`), que `express.raw` deja en `req.body` como
    * Buffer. Solo el autor dueño del artículo puede subirlo.
    */
   public putArticlePdf(req: Request, res: Response): void {
-    const wallet = res.locals.authorWallet as string;
+    const article = this.requireOwnArticle(req, res);
+    if (!article) return;
     const store = getArticleStore();
-    const article = store.getById(req.params.id);
-    if (!article) {
-      res.status(404).json({ error: 'NOT_FOUND', message: 'El artículo no existe.' });
-      return;
-    }
-
-    const author = getAuthorStore().findByWallet(wallet);
-    if (!author || article.authorId !== author.id) {
-      res.status(403).json({ error: 'NOT_OWNER', message: 'Este artículo no es tuyo.' });
-      return;
-    }
 
     const bytes: unknown = req.body;
     if (!Buffer.isBuffer(bytes) || bytes.byteLength === 0) {

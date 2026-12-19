@@ -37,6 +37,13 @@ export type ArticleInput = Omit<
   'id' | 'createdAt' | 'pdfFilename' | 'pdfSize' | 'pdfUploadedAt'
 >;
 
+/**
+ * Metadatos editables de un artículo: todos opcionales. Un campo ausente no se
+ * toca; `discipline`/`doi` con la clave presente y valor `undefined` se borran.
+ * El autor dueño, la fecha de alta y el PDF no se editan por aquí.
+ */
+export type ArticleUpdate = Partial<Omit<ArticleInput, 'authorId'>>;
+
 /** Contenido del PDF de un artículo. */
 export interface ArticlePdf {
   bytes: Uint8Array;
@@ -78,6 +85,8 @@ export class ArticleStore {
   private readonly selectWithPdf: StatementSync;
   private readonly attachPdfStmt: StatementSync;
   private readonly selectPdf: StatementSync;
+  private readonly updateMetaStmt: StatementSync;
+  private readonly deleteStmt: StatementSync;
 
   public constructor(db: DatabaseSync) {
     this.insertStmt = db.prepare(
@@ -99,6 +108,12 @@ export class ArticleStore {
       `UPDATE articles SET pdf_bytes = ?, pdf_filename = ?, pdf_size = ?, pdf_uploaded_at = ? WHERE id = ?`,
     );
     this.selectPdf = db.prepare('SELECT pdf_bytes, pdf_filename FROM articles WHERE id = ?');
+    // Solo metadatos: el PDF, el autor dueño y la fecha de alta no se tocan aquí.
+    this.updateMetaStmt = db.prepare(
+      `UPDATE articles SET title = ?, authors_json = ?, abstract = ?, publisher = ?, discipline = ?,
+         doi = ?, preview_snippet = ?, references_json = ?, price_usdc = ? WHERE id = ?`,
+    );
+    this.deleteStmt = db.prepare('DELETE FROM articles WHERE id = ?');
   }
 
   /** Da de alta los metadatos de un artículo (sin PDF todavía) y devuelve el registro. */
@@ -141,6 +156,45 @@ export class ArticleStore {
   public attachPdf(id: string, bytes: Uint8Array, filename: string): ArticleRecord | undefined {
     this.attachPdfStmt.run(bytes, filename, bytes.byteLength, new Date().toISOString(), id);
     return this.getById(id);
+  }
+
+  /**
+   * Actualiza los metadatos de un artículo y devuelve el registro. Un campo ausente
+   * en `patch` se mantiene; `discipline`/`doi` con la clave presente y valor vacío
+   * se borran. Devuelve `undefined` si el artículo no existe.
+   */
+  public update(id: string, patch: ArticleUpdate): ArticleRecord | undefined {
+    const current = this.getById(id);
+    if (!current) return undefined;
+    const next = {
+      title: patch.title ?? current.title,
+      authors: patch.authors ?? current.authors,
+      abstract: patch.abstract ?? current.abstract,
+      publisher: patch.publisher ?? current.publisher,
+      discipline: 'discipline' in patch ? patch.discipline : current.discipline,
+      doi: 'doi' in patch ? patch.doi : current.doi,
+      previewSnippet: patch.previewSnippet ?? current.previewSnippet,
+      references: patch.references ?? current.references,
+      priceUsdc: patch.priceUsdc ?? current.priceUsdc,
+    };
+    this.updateMetaStmt.run(
+      next.title,
+      JSON.stringify(next.authors),
+      next.abstract,
+      next.publisher,
+      next.discipline ?? null,
+      next.doi ?? null,
+      next.previewSnippet,
+      JSON.stringify(next.references),
+      next.priceUsdc,
+      id,
+    );
+    return this.getById(id);
+  }
+
+  /** Borra un artículo (con su PDF). Devuelve `true` si existía. */
+  public delete(id: string): boolean {
+    return Number(this.deleteStmt.run(id).changes) > 0;
   }
 
   /** Bytes del PDF de un artículo, si ya se subió. */

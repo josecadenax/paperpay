@@ -153,6 +153,21 @@ export interface CreateArticleRequest {
   authorDisplayName?: string;
 }
 
+// Edición de un artículo propio: solo metadatos y todos opcionales (el PDF se
+// reemplaza por su propia ruta). Un campo ausente no se toca; `discipline` o `doi`
+// en blanco se borran. No se puede cambiar el autor dueño ni la fecha de alta.
+export interface UpdateArticleRequest {
+  title?: string;
+  authors?: string[];
+  abstract?: string;
+  publisher?: string;
+  discipline?: string;
+  doi?: string;
+  previewSnippet?: string;
+  references?: string[];
+  priceUsdc?: number;
+}
+
 // Artículo propio tal como lo ve su autor en el panel. No incluye la wallet de
 // cobro (es la suya) ni los bytes del PDF.
 export interface AuthorArticle {
@@ -164,6 +179,7 @@ export interface AuthorArticle {
   discipline?: string;
   doi?: string;
   previewSnippet: string;
+  references: string[];
   priceUsdc: number;
   /** Nombre del PDF subido, si ya se subió. */
   pdfFilename?: string;
