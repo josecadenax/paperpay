@@ -102,6 +102,9 @@ export const COPY = {
     locked: 'Artículo bloqueado',
     accessLabel: 'Acceso por 24 horas',
     ctaPrefix: 'Leer por',
+    // El monto se interpola: "Necesitas al menos 0.75 USDC en tu wallet.".
+    insufficientFundsPrefix: 'Necesitas al menos',
+    insufficientFundsSuffix: 'en tu wallet.',
     microcopy: 'Sin comisiones adicionales · Listo en ~5 segundos',
     priceBreakdown: '98% a la editorial · 2% a PaperPay',
     publisherPrice: '$39.95',
@@ -121,12 +124,13 @@ export const COPY = {
     payCta: 'Pagar',
   },
   stepper: {
-    guarantee: 'No se cobra nada más de $0.50',
+    // El monto se interpola: "No se cobra nada más de $0.75".
+    guaranteePrefix: 'No se cobra nada más de',
     processing: 'Procesando',
     steps: {
       awaitingSignature: {
         label: 'Firma en tu wallet',
-        description: 'Aprueba la transacción de $0.50 USDC en Freighter.',
+        description: 'Aprueba la transacción en Freighter.',
       },
       settling: {
         label: 'Confirmando en Stellar',
@@ -168,7 +172,7 @@ export const COPY = {
     },
     INSUFFICIENT_FUNDS: {
       title: 'Fondos insuficientes',
-      description: 'Necesitas al menos $0.50 USDC en tu wallet.',
+      description: 'No tienes USDC suficiente en tu wallet.',
       action: 'Obtener USDC de prueba',
     },
     NO_TRUSTLINE: {
@@ -296,7 +300,7 @@ export const COPY = {
       pdf: 'archivo PDF',
     },
     successTitle: '¡Artículo publicado!',
-    successBody: 'Ya aparece en tu panel. El lector podrá pagarlo cuando el catálogo lo incluya.',
+    successBody: 'Ya está en tu panel y en el catálogo público. El lector ya puede pagarlo.',
     goToPanel: 'Ir al panel',
     errors: {
       session: {

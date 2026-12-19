@@ -9,7 +9,7 @@ function stepIndex(state: PaywallState): number {
   return 0
 }
 
-export function PaymentStepper({ state }: { state: PaywallState }) {
+export function PaymentStepper({ state, priceUsdc }: { state: PaywallState; priceUsdc: number }) {
   const current = stepIndex(state)
 
   return (
@@ -19,7 +19,7 @@ export function PaymentStepper({ state }: { state: PaywallState }) {
           <path d="M7 1L2 3v4c0 3.3 2.2 5.8 5 6 2.8-.2 5-2.7 5-6V3L7 1z" stroke="#10B981" strokeWidth="1.2" strokeLinejoin="round" />
           <path d="M4.5 7l2 2 3-3" stroke="#10B981" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        {COPY.stepper.guarantee}
+        {`${COPY.stepper.guaranteePrefix} $${priceUsdc.toFixed(2)}`}
       </div>
 
       <ol className="space-y-3">

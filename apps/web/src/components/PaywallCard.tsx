@@ -1,7 +1,7 @@
 import { COPY } from '@/lib/copy'
 import { formatUsdc, formatUsdcPrice } from '@/lib/format'
 import type { PaywallErrorCode, PaywallState, TxReceipt } from '@/lib/types'
-import { ErrorAlert } from './ErrorAlert'
+import { ErrorAlert, type ErrorInfo } from './ErrorAlert'
 import { PaymentStepper } from './PaymentStepper'
 import { TxReceiptCard } from './TxReceipt'
 import { UsdcChip } from './UsdcChip'
@@ -19,6 +19,16 @@ interface Props {
 
 const isProcessing = (state: PaywallState) =>
   state === 'connecting' || state === 'awaitingSignature' || state === 'settling'
+
+// El error de fondos insuficientes dice el monto real del artículo.
+function paywallErrorMessages(priceUsdc: number): Partial<Record<PaywallErrorCode, ErrorInfo>> {
+  return {
+    INSUFFICIENT_FUNDS: {
+      ...COPY.errors.INSUFFICIENT_FUNDS,
+      description: `${COPY.paywall.insufficientFundsPrefix} ${formatUsdc(priceUsdc)} ${COPY.paywall.insufficientFundsSuffix}`,
+    },
+  }
+}
 
 function LockIcon({ size = 16 }: { size?: number }) {
   return (
@@ -60,9 +70,9 @@ export function PaywallCard({ state, errorCode, receipt, simulated, priceUsdc, o
 
       <div className="space-y-4 px-6 py-5">
         {state === 'error' && errorCode ? (
-          <ErrorAlert code={errorCode} onAction={onRetry} />
+          <ErrorAlert code={errorCode} onAction={onRetry} messages={paywallErrorMessages(priceUsdc)} />
         ) : isProcessing(state) ? (
-          <PaymentStepper state={state} />
+          <PaymentStepper state={state} priceUsdc={priceUsdc} />
         ) : (
           <>
             <div className="flex items-center justify-between rounded-xl bg-muted px-4 py-3">
@@ -100,9 +110,9 @@ export function PaywallBarMobile({ state, errorCode, priceUsdc, onPay, onRetry }
   return (
     <div className="fixed right-0 bottom-0 left-0 z-40 border-t border-border bg-card px-4 pt-4 pb-6 shadow-[var(--shadow-paywall)]">
       {state === 'error' && errorCode ? (
-        <ErrorAlert code={errorCode} onAction={onRetry} />
+        <ErrorAlert code={errorCode} onAction={onRetry} messages={paywallErrorMessages(priceUsdc)} />
       ) : isProcessing(state) ? (
-        <PaymentStepper state={state} />
+        <PaymentStepper state={state} priceUsdc={priceUsdc} />
       ) : (
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">

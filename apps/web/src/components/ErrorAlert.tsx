@@ -7,7 +7,7 @@ const HELP_LINKS: Partial<Record<PaywallErrorCode, string>> = {
   INSUFFICIENT_FUNDS: 'https://faucet.circle.com',
 }
 
-interface ErrorInfo {
+export interface ErrorInfo {
   title: string
   description: string
   action: string
