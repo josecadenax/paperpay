@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import type { AuthorArticle } from '@paperpay/shared'
 import { COPY } from '@/lib/copy'
 import { clearAuthorSession, readAuthorSession, type AuthorSession } from '@/services/authorSession'
-import { AuthorArticleError, listMyArticles, uploadArticlePdf } from '@/services/authorArticles'
+import { AuthorArticleError, deleteArticle, listMyArticles, uploadArticlePdf } from '@/services/authorArticles'
 
 const cardClass = 'rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]'
 
@@ -26,6 +26,9 @@ export function AuthorHomeView() {
   // Subida del PDF que faltaba, por artículo: solo una a la vez.
   const [uploadingId, setUploadingId] = useState<string | null>(null)
   const [uploadErrorId, setUploadErrorId] = useState<string | null>(null)
+  // Borrado, por artículo.
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [deleteErrorId, setDeleteErrorId] = useState<string | null>(null)
 
   const loadArticles = useCallback(
     async (token: string) => {
@@ -78,6 +81,27 @@ export function AuthorHomeView() {
       setUploadErrorId(articleId)
     } finally {
       setUploadingId(null)
+    }
+  }
+
+  // Borra un artículo tras confirmar; es irreversible, por eso se pregunta.
+  async function handleDelete(articleId: string) {
+    if (!session || deletingId) return
+    if (!window.confirm(authorHome.deleteConfirm)) return
+    setDeletingId(articleId)
+    setDeleteErrorId(null)
+    try {
+      await deleteArticle(session.token, articleId)
+      await loadArticles(session.token)
+    } catch (err) {
+      if (err instanceof AuthorArticleError && err.kind === 'session') {
+        clearAuthorSession()
+        router.replace('/author/login')
+        return
+      }
+      setDeleteErrorId(articleId)
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -192,6 +216,29 @@ export function AuthorHomeView() {
                   )}
                 </div>
               )}
+
+              <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
+                <Link
+                  href={`/author/articles/${article.id}/edit`}
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-border px-4 text-sm font-medium text-foreground transition-colors hover:border-border-strong"
+                >
+                  {authorHome.edit}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleDelete(article.id)}
+                  disabled={deletingId === article.id}
+                  aria-busy={deletingId === article.id}
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-border px-4 text-sm font-medium text-error transition-colors hover:border-error disabled:cursor-wait disabled:opacity-60"
+                >
+                  {deletingId === article.id ? authorHome.deleting : authorHome.delete}
+                </button>
+                {deleteErrorId === article.id && (
+                  <p role="alert" className="text-xs text-error">
+                    {authorHome.deleteError}
+                  </p>
+                )}
+              </div>
             </li>
           ))}
         </ul>
