@@ -3,13 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import {
-  DEFAULT_PAPER_PRICE_USDC,
-  PAPER_PRICE_MAX_USDC,
-  PAPER_PRICE_MIN_USDC,
-  type CreateArticleRequest,
-} from '@paperpay/shared'
+import { DEFAULT_PAPER_PRICE_USDC, type CreateArticleRequest } from '@paperpay/shared'
 import { COPY } from '@/lib/copy'
+import { ArticleFields, splitList, type ArticleFieldValues } from '@/components/ArticleFields'
 import { clearAuthorSession, readAuthorSession, type AuthorSession } from '@/services/authorSession'
 import {
   AuthorArticleError,
@@ -26,15 +22,17 @@ type ErrorKey = AuthorArticleErrorKind | 'pdfPending'
 const cardClass = 'rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]'
 const labelClass = 'mb-1.5 block text-sm font-medium text-foreground'
 const hintClass = 'mb-1.5 text-xs text-muted-foreground'
-const fieldClass =
-  'min-h-[48px] w-full rounded-xl border-[1.5px] border-border bg-card px-4 py-3 text-sm text-foreground transition-colors outline-none focus:border-primary'
 
-/** Separa una lista escrita a mano, descartando lo vacío. */
-function splitList(raw: string, separator: ',' | '\n'): string[] {
-  return raw
-    .split(separator)
-    .map((item) => item.trim())
-    .filter(Boolean)
+const emptyValues: ArticleFieldValues = {
+  title: '',
+  authors: '',
+  abstract: '',
+  publisher: '',
+  discipline: '',
+  doi: '',
+  previewSnippet: '',
+  references: '',
+  price: DEFAULT_PAPER_PRICE_USDC.toFixed(2),
 }
 
 export function AuthorPublishView() {
@@ -42,15 +40,7 @@ export function AuthorPublishView() {
   const router = useRouter()
   const [session, setSession] = useState<AuthorSession | null>(null)
 
-  const [title, setTitle] = useState('')
-  const [authors, setAuthors] = useState('')
-  const [abstract, setAbstract] = useState('')
-  const [publisher, setPublisher] = useState('')
-  const [discipline, setDiscipline] = useState('')
-  const [doi, setDoi] = useState('')
-  const [previewSnippet, setPreviewSnippet] = useState('')
-  const [references, setReferences] = useState('')
-  const [price, setPrice] = useState(DEFAULT_PAPER_PRICE_USDC.toFixed(2))
+  const [values, setValues] = useState<ArticleFieldValues>(emptyValues)
   const [file, setFile] = useState<File | null>(null)
 
   const [status, setStatus] = useState<Status>('idle')
@@ -59,6 +49,10 @@ export function AuthorPublishView() {
   const [errorDetail, setErrorDetail] = useState<string>('')
   // Si los metadatos ya se guardaron pero falló el PDF, se reintenta solo la subida.
   const savedArticleId = useRef<string | null>(null)
+
+  function setField<K extends keyof ArticleFieldValues>(field: K, value: string) {
+    setValues((prev) => ({ ...prev, [field]: value }))
+  }
 
   useEffect(() => {
     const saved = readAuthorSession()
@@ -110,15 +104,15 @@ export function AuthorPublishView() {
 
       setStatus('savingMetadata')
       const body: CreateArticleRequest = {
-        title: title.trim(),
-        authors: splitList(authors, ','),
-        abstract: abstract.trim(),
-        publisher: publisher.trim(),
-        previewSnippet: previewSnippet.trim(),
-        references: splitList(references, '\n'),
-        ...(discipline.trim() ? { discipline: discipline.trim() } : {}),
-        ...(doi.trim() ? { doi: doi.trim() } : {}),
-        ...(price.trim() ? { priceUsdc: Number(price) } : {}),
+        title: values.title.trim(),
+        authors: splitList(values.authors, ','),
+        abstract: values.abstract.trim(),
+        publisher: values.publisher.trim(),
+        previewSnippet: values.previewSnippet.trim(),
+        references: splitList(values.references, '\n'),
+        ...(values.discipline.trim() ? { discipline: values.discipline.trim() } : {}),
+        ...(values.doi.trim() ? { doi: values.doi.trim() } : {}),
+        ...(values.price.trim() ? { priceUsdc: Number(values.price) } : {}),
       }
       const article = await publishArticleMetadata(session.token, body)
       savedArticleId.current = article.id
@@ -171,11 +165,11 @@ export function AuthorPublishView() {
 
   // Campos obligatorios que faltan: el botón no se habilita hasta que no quede ninguno.
   const missing: string[] = []
-  if (!title.trim()) missing.push(authorPublish.required.title)
-  if (splitList(authors, ',').length === 0) missing.push(authorPublish.required.authors)
-  if (!abstract.trim()) missing.push(authorPublish.required.abstract)
-  if (!publisher.trim()) missing.push(authorPublish.required.publisher)
-  if (!previewSnippet.trim()) missing.push(authorPublish.required.previewSnippet)
+  if (!values.title.trim()) missing.push(authorPublish.required.title)
+  if (splitList(values.authors, ',').length === 0) missing.push(authorPublish.required.authors)
+  if (!values.abstract.trim()) missing.push(authorPublish.required.abstract)
+  if (!values.publisher.trim()) missing.push(authorPublish.required.publisher)
+  if (!values.previewSnippet.trim()) missing.push(authorPublish.required.previewSnippet)
   if (!file) missing.push(authorPublish.required.pdf)
   const isComplete = missing.length === 0
 
@@ -189,126 +183,7 @@ export function AuthorPublishView() {
       <p className="mb-8 text-xs text-muted-foreground">{authorPublish.requiredLegend}</p>
 
       <form onSubmit={handleSubmit} className={`${cardClass} flex flex-col gap-5 p-6`} noValidate>
-        <div>
-          <label htmlFor="title" className={labelClass}>{authorPublish.fields.title}</label>
-          <input
-            id="title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-            maxLength={300}
-            placeholder={authorPublish.fields.titlePlaceholder}
-            className={fieldClass}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="authors" className={labelClass}>{authorPublish.fields.authors}</label>
-          <p className={hintClass}>{authorPublish.fields.authorsHint}</p>
-          <input
-            id="authors"
-            value={authors}
-            onChange={(e) => setAuthors(e.target.value)}
-            required
-            placeholder={authorPublish.fields.authorsPlaceholder}
-            className={fieldClass}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="abstract" className={labelClass}>{authorPublish.fields.abstract}</label>
-          <textarea
-            id="abstract"
-            value={abstract}
-            onChange={(e) => setAbstract(e.target.value)}
-            required
-            maxLength={5000}
-            rows={4}
-            placeholder={authorPublish.fields.abstractPlaceholder}
-            className={`${fieldClass} resize-y`}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="publisher" className={labelClass}>{authorPublish.fields.publisher}</label>
-          <input
-            id="publisher"
-            value={publisher}
-            onChange={(e) => setPublisher(e.target.value)}
-            required
-            maxLength={200}
-            placeholder={authorPublish.fields.publisherPlaceholder}
-            className={fieldClass}
-          />
-        </div>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label htmlFor="discipline" className={labelClass}>{authorPublish.fields.discipline}</label>
-            <input
-              id="discipline"
-              value={discipline}
-              onChange={(e) => setDiscipline(e.target.value)}
-              maxLength={120}
-              placeholder={authorPublish.fields.disciplinePlaceholder}
-              className={fieldClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="doi" className={labelClass}>{authorPublish.fields.doi}</label>
-            <input
-              id="doi"
-              value={doi}
-              onChange={(e) => setDoi(e.target.value)}
-              maxLength={200}
-              placeholder={authorPublish.fields.doiPlaceholder}
-              className={fieldClass}
-            />
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="previewSnippet" className={labelClass}>{authorPublish.fields.previewSnippet}</label>
-          <p className={hintClass}>{authorPublish.fields.previewSnippetHint}</p>
-          <textarea
-            id="previewSnippet"
-            value={previewSnippet}
-            onChange={(e) => setPreviewSnippet(e.target.value)}
-            required
-            maxLength={2000}
-            rows={3}
-            placeholder={authorPublish.fields.previewSnippetPlaceholder}
-            className={`${fieldClass} resize-y`}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="references" className={labelClass}>{authorPublish.fields.references}</label>
-          <p className={hintClass}>{authorPublish.fields.referencesHint}</p>
-          <textarea
-            id="references"
-            value={references}
-            onChange={(e) => setReferences(e.target.value)}
-            rows={3}
-            className={`${fieldClass} resize-y`}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="price" className={labelClass}>{authorPublish.fields.price}</label>
-          <p className={hintClass}>{authorPublish.fields.priceHint}</p>
-          <input
-            id="price"
-            type="number"
-            inputMode="decimal"
-            min={PAPER_PRICE_MIN_USDC}
-            max={PAPER_PRICE_MAX_USDC}
-            step={0.05}
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            className={`${fieldClass} font-mono`}
-          />
-        </div>
+        <ArticleFields values={values} onChange={setField} />
 
         <div>
           <span className={labelClass}>{authorPublish.fields.pdf}</span>

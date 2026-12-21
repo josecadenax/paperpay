@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import type { AuthorArticle } from '@paperpay/shared'
 import { COPY } from '@/lib/copy'
 import { clearAuthorSession, readAuthorSession, type AuthorSession } from '@/services/authorSession'
-import { AuthorArticleError, listMyArticles } from '@/services/authorArticles'
+import { AuthorArticleError, deleteArticle, listMyArticles, uploadArticlePdf } from '@/services/authorArticles'
 
 const cardClass = 'rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]'
 
@@ -23,6 +23,12 @@ export function AuthorHomeView() {
   const [session, setSession] = useState<AuthorSession | null>(null)
   const [articles, setArticles] = useState<AuthorArticle[]>([])
   const [listState, setListState] = useState<ListState>('loading')
+  // Subida del PDF que faltaba, por artículo: solo una a la vez.
+  const [uploadingId, setUploadingId] = useState<string | null>(null)
+  const [uploadErrorId, setUploadErrorId] = useState<string | null>(null)
+  // Borrado, por artículo.
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [deleteErrorId, setDeleteErrorId] = useState<string | null>(null)
 
   const loadArticles = useCallback(
     async (token: string) => {
@@ -56,6 +62,47 @@ export function AuthorHomeView() {
   function handleLogout() {
     clearAuthorSession()
     router.replace('/author/login')
+  }
+
+  // Sube el PDF que le faltaba a un artículo ya creado y recarga la lista.
+  async function handleUploadPdf(articleId: string, file: File | undefined) {
+    if (!file || !session || uploadingId) return
+    setUploadingId(articleId)
+    setUploadErrorId(null)
+    try {
+      await uploadArticlePdf(session.token, articleId, file)
+      await loadArticles(session.token)
+    } catch (err) {
+      if (err instanceof AuthorArticleError && err.kind === 'session') {
+        clearAuthorSession()
+        router.replace('/author/login')
+        return
+      }
+      setUploadErrorId(articleId)
+    } finally {
+      setUploadingId(null)
+    }
+  }
+
+  // Borra un artículo tras confirmar; es irreversible, por eso se pregunta.
+  async function handleDelete(articleId: string) {
+    if (!session || deletingId) return
+    if (!window.confirm(authorHome.deleteConfirm)) return
+    setDeletingId(articleId)
+    setDeleteErrorId(null)
+    try {
+      await deleteArticle(session.token, articleId)
+      await loadArticles(session.token)
+    } catch (err) {
+      if (err instanceof AuthorArticleError && err.kind === 'session') {
+        clearAuthorSession()
+        router.replace('/author/login')
+        return
+      }
+      setDeleteErrorId(articleId)
+    } finally {
+      setDeletingId(null)
+    }
   }
 
   if (!session) {
@@ -139,6 +186,59 @@ export function AuthorHomeView() {
               <p className="text-xs text-muted-foreground">
                 {authorHome.priceLabel}: <span className="font-mono text-foreground">${article.priceUsdc.toFixed(2)} USDC</span>
               </p>
+              {!article.hasPdf && (
+                <div className="mt-4 border-t border-border pt-4">
+                  <p className="mb-3 text-xs text-muted-foreground">{authorHome.uploadPdfHint}</p>
+                  <label
+                    className={`inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover ${
+                      uploadingId === article.id ? 'cursor-wait opacity-70' : ''
+                    } ${uploadingId && uploadingId !== article.id ? 'pointer-events-none opacity-50' : ''}`}
+                    aria-busy={uploadingId === article.id}
+                  >
+                    <input
+                      type="file"
+                      accept="application/pdf"
+                      className="sr-only"
+                      disabled={Boolean(uploadingId)}
+                      onChange={(e) => {
+                        const file = e.currentTarget.files?.[0]
+                        // Se limpia para poder reelegir el mismo archivo tras un error.
+                        e.currentTarget.value = ''
+                        void handleUploadPdf(article.id, file)
+                      }}
+                    />
+                    {uploadingId === article.id ? authorHome.uploadingPdf : authorHome.uploadPdf}
+                  </label>
+                  {uploadErrorId === article.id && (
+                    <p role="alert" className="mt-2 text-xs text-error">
+                      {authorHome.uploadError}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
+                <Link
+                  href={`/author/articles/${article.id}/edit`}
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-border px-4 text-sm font-medium text-foreground transition-colors hover:border-border-strong"
+                >
+                  {authorHome.edit}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleDelete(article.id)}
+                  disabled={deletingId === article.id}
+                  aria-busy={deletingId === article.id}
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-border px-4 text-sm font-medium text-error transition-colors hover:border-error disabled:cursor-wait disabled:opacity-60"
+                >
+                  {deletingId === article.id ? authorHome.deleting : authorHome.delete}
+                </button>
+                {deleteErrorId === article.id && (
+                  <p role="alert" className="text-xs text-error">
+                    {authorHome.deleteError}
+                  </p>
+                )}
+              </div>
             </li>
           ))}
         </ul>

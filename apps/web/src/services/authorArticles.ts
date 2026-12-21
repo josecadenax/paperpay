@@ -2,6 +2,7 @@ import type {
   AuthorArticle,
   AuthorArticlesResponse,
   CreateArticleRequest,
+  UpdateArticleRequest,
 } from '@paperpay/shared'
 
 // Vacío = mismo dominio: next.config reenvía /api/* al backend (igual que authorAuth.ts).
@@ -100,6 +101,51 @@ export async function uploadArticlePdf(
   if (res.status === 413) throw new AuthorArticleError('tooLarge')
   if (res.status === 400) throw new AuthorArticleError('notPdf')
   throw new AuthorArticleError('network', `pdf → ${res.status}`)
+}
+
+/** Edita los metadatos de un artículo propio (sin tocar el PDF). */
+export async function updateArticleMetadata(
+  token: string,
+  articleId: string,
+  body: UpdateArticleRequest,
+): Promise<AuthorArticle> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/authors/articles/${articleId}`, {
+      method: 'PATCH',
+      headers: { ...authHeaders(token), 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20_000),
+    })
+  } catch (err) {
+    throw asNetworkError(err)
+  }
+
+  if (res.ok) return (await res.json()) as AuthorArticle
+  if (res.status === 401) throw new AuthorArticleError('session')
+  if (res.status === 400 || res.status === 413) {
+    const payload = (await res.json().catch(() => null)) as { message?: string } | null
+    throw new AuthorArticleError('validation', payload?.message)
+  }
+  throw new AuthorArticleError('network', `update → ${res.status}`)
+}
+
+/** Borra un artículo propio. */
+export async function deleteArticle(token: string, articleId: string): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/authors/articles/${articleId}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+      signal: AbortSignal.timeout(20_000),
+    })
+  } catch (err) {
+    throw asNetworkError(err)
+  }
+
+  if (res.ok) return
+  if (res.status === 401) throw new AuthorArticleError('session')
+  throw new AuthorArticleError('network', `delete → ${res.status}`)
 }
 
 /** Lista los artículos del autor con sesión, del más reciente al más antiguo. */

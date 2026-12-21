@@ -25,6 +25,9 @@ app.post('/api/authors/session', (req, res) => authorsController.postSession(req
 // Artículos del autor (E1/E4): requieren sesión de autor (token con audiencia `author`).
 app.post('/api/authors/articles', requireAuthor, (req, res) => authorsController.postArticle(req, res));
 app.get('/api/authors/articles', requireAuthor, (req, res) => authorsController.getMyArticles(req, res));
+// Editar metadatos o borrar un artículo propio.
+app.patch('/api/authors/articles/:id', requireAuthor, (req, res) => authorsController.patchArticle(req, res));
+app.delete('/api/authors/articles/:id', requireAuthor, (req, res) => authorsController.deleteArticle(req, res));
 // El contenido va como PDF crudo (application/pdf). `express.raw` lo deja en req.body como Buffer.
 app.put(
   '/api/authors/articles/:id/pdf',

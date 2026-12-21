@@ -219,4 +219,85 @@ describe('Authors Controller · artículos (E1/E4)', () => {
     expect(res.type).toBe('application/json');
     expect(res.body.error).toBe('INVALID_JSON');
   });
+
+  it('edits metadata, clamps the price and leaves untouched fields alone', async () => {
+    const token = await authorToken(Keypair.random());
+    const id = await createArticle(token, { discipline: 'Biología', priceUsdc: 0.75 });
+
+    const res = await request(app)
+      .patch(`/api/authors/articles/${id}`)
+      .set('authorization', `Bearer ${token}`)
+      .send({ title: 'Título nuevo', priceUsdc: 99 });
+    expect(res.status).toBe(200);
+    expect(res.body.title).toBe('Título nuevo');
+    expect(res.body.priceUsdc).toBe(2); // acotado al máximo
+    expect(res.body.publisher).toBe('Open Journal de Prueba'); // sin tocar
+    expect(res.body.discipline).toBe('Biología'); // sin tocar
+  });
+
+  it('clears discipline and doi when sent empty', async () => {
+    const token = await authorToken(Keypair.random());
+    const id = await createArticle(token, { discipline: 'Física', doi: '10.1/x' });
+
+    const res = await request(app)
+      .patch(`/api/authors/articles/${id}`)
+      .set('authorization', `Bearer ${token}`)
+      .send({ discipline: '', doi: '' });
+    expect(res.status).toBe(200);
+    expect(res.body.discipline).toBeUndefined();
+    expect(res.body.doi).toBeUndefined();
+  });
+
+  it('rejects an edit that empties a required field', async () => {
+    const token = await authorToken(Keypair.random());
+    const id = await createArticle(token);
+    const res = await request(app)
+      .patch(`/api/authors/articles/${id}`)
+      .set('authorization', `Bearer ${token}`)
+      .send({ title: '' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('INVALID_BODY');
+  });
+
+  it('refuses to edit or delete someone else article', async () => {
+    const owner = await authorToken(Keypair.random());
+    const id = await createArticle(owner);
+    const intruder = await authorToken(Keypair.random());
+
+    const edit = await request(app)
+      .patch(`/api/authors/articles/${id}`)
+      .set('authorization', `Bearer ${intruder}`)
+      .send({ title: 'Secuestrado' });
+    expect(edit.status).toBe(403);
+    expect(edit.body.error).toBe('NOT_OWNER');
+
+    const del = await request(app).delete(`/api/authors/articles/${id}`).set('authorization', `Bearer ${intruder}`);
+    expect(del.status).toBe(403);
+    expect(del.body.error).toBe('NOT_OWNER');
+  });
+
+  it('returns 404 editing or deleting a missing article', async () => {
+    const token = await authorToken(Keypair.random());
+    const edit = await request(app)
+      .patch('/api/authors/articles/does-not-exist')
+      .set('authorization', `Bearer ${token}`)
+      .send({ title: 'x' });
+    expect(edit.status).toBe(404);
+
+    const del = await request(app)
+      .delete('/api/authors/articles/does-not-exist')
+      .set('authorization', `Bearer ${token}`);
+    expect(del.status).toBe(404);
+  });
+
+  it('deletes an own article and drops it from the list', async () => {
+    const token = await authorToken(Keypair.random());
+    const id = await createArticle(token);
+
+    const del = await request(app).delete(`/api/authors/articles/${id}`).set('authorization', `Bearer ${token}`);
+    expect(del.status).toBe(204);
+
+    const mine = await request(app).get('/api/authors/articles').set('authorization', `Bearer ${token}`);
+    expect(mine.body.articles.find((a: { id: string }) => a.id === id)).toBeUndefined();
+  });
 });
