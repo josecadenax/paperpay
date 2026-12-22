@@ -25,6 +25,15 @@ describe('openDatabase', () => {
     db.close();
   });
 
+  it('adds the publisher amount to payments, empty unless a payment sets it (#92)', () => {
+    const db = openDatabase(':memory:');
+    db.prepare(
+      'INSERT INTO payments (tx_hash, paper_id, payer, amount_stroops, method, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run('b'.repeat(64), 'paper', 'GPAYER', '5000000', 'x402', '2026-12-22T00:00:00.000Z');
+    expect(db.prepare('SELECT publisher_stroops FROM payments').get()).toEqual({ publisher_stroops: null });
+    db.close();
+  });
+
   it('creates the parent folder and keeps rows after reopening the file', () => {
     const file = tempFile();
     const first = openDatabase(file);

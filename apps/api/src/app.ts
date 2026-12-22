@@ -25,6 +25,8 @@ app.post('/api/authors/session', (req, res) => authorsController.postSession(req
 // Artículos del autor (E1/E4): requieren sesión de autor (token con audiencia `author`).
 app.post('/api/authors/articles', requireAuthor, (req, res) => authorsController.postArticle(req, res));
 app.get('/api/authors/articles', requireAuthor, (req, res) => authorsController.getMyArticles(req, res));
+// Ventas y ganancias del autor: solo pagos ligados a sus artículos (#92).
+app.get('/api/authors/earnings', requireAuthor, (req, res) => authorsController.getMyEarnings(req, res));
 // Editar metadatos o borrar un artículo propio.
 app.patch('/api/authors/articles/:id', requireAuthor, (req, res) => authorsController.patchArticle(req, res));
 app.delete('/api/authors/articles/:id', requireAuthor, (req, res) => authorsController.deleteArticle(req, res));

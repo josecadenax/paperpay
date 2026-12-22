@@ -1,5 +1,29 @@
 # Estado de QA
 
+## Ventas y ganancias del autor en la API (#92), 22 de diciembre de 2026
+
+Endpoint nuevo `GET /api/authors/earnings`, con sesión de autor. Devuelve los totales, una fila por artículo y las 10 ventas más recientes con su hash. Cuenta solo los pagos ligados a un artículo que el autor tiene hoy. Los montos van en stroops como texto y se suman con `bigint`. El tipo `AuthorEarnings` está en `packages/shared`.
+
+El neto no es un 98% calculado: es lo que Horizon reporta que recibió la wallet de la editorial al liquidar por el contrato de reparto. Se guarda en la columna nueva `payments.publisher_stroops` (migración 4). Un pago que no pasa por el contrato (verificado por hash o x402 directo) cuenta como venta y como bruto, con neto 0.
+
+**Comprobado:**
+
+- API: `pnpm test` en verde (159/159). Pruebas nuevas: varios pagos al mismo artículo, pagos a artículos de otro autor y del catálogo del piloto (no se mezclan), pago sin reparto (neto 0), montos mayores que 2^53, límite de ventas recientes, `401` sin sesión o con token de lectura, y todo en cero para una wallet sin artículos.
+- La liquidación por contrato devuelve lo que recibió la editorial según la red, también cuando el reparto no es el 98% exacto, y el controlador lo guarda con el pago.
+- Migración 4 sobre una base en versión 3 con un pago guardado (archivo temporal): queda en versión 4, el pago se conserva con `publisher_stroops` nulo y se crea el índice `payments_by_paper`.
+- `typecheck` y `build` de API y web en verde.
+
+**No comprobado:**
+
+- El endpoint contra la API desplegada: la migración 4 no se ha aplicado en la VPS.
+- Un pago real por el contrato en testnet después de este cambio, para ver `publisher_stroops` con un hash de la red.
+- La web todavía no muestra estos datos; el panel es un cambio aparte.
+
+**Pendiente de decidir:**
+
+- Las ventas de un artículo borrado dejan de contarse: el pago sigue en `payments` (el hash no se puede reusar), pero ya no hay artículo al cual ligarlo.
+- Los pagos anteriores a la migración 4 quedan con neto 0 aunque hayan pasado por el contrato. En la base de producción son pagos a artículos del piloto, que no tienen autor.
+
 ## Completar, editar y borrar artículos desde el panel (E1/E4), 19 de diciembre de 2026
 
 El panel del autor gana tres acciones por artículo: subir el PDF que falte, editar los metadatos (`/author/articles/[id]/edit`, reusa los campos del formulario de publicar) y borrar. En la API, endpoints nuevos `PATCH` y `DELETE /api/authors/articles/:id`, ambos con verificación de dueño; la subida del PDF reusa el `PUT` que ya existía (`#87`). El `AuthorArticle` ahora incluye `references` para poder prellenar el formulario de edición.

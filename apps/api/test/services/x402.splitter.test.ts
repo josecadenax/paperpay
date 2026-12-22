@@ -98,7 +98,7 @@ describe('X402Service con el contrato de reparto (#75)', () => {
     mockHorizon([transfer(reader.publicKey(), PUBLISHER, '0.4900000'), transfer(reader.publicKey(), TREASURY, '0.0100000')]);
 
     await expect(x402Service.settlePayment(signedPay(reader), PAPER, PRICE, PUBLISHER))
-      .resolves.toEqual({ success: true, txHash: TX_HASH });
+      .resolves.toEqual({ success: true, txHash: TX_HASH, publisherStroops: '4900000' });
     expect(send).toHaveBeenCalledTimes(1);
   });
 
@@ -107,7 +107,17 @@ describe('X402Service con el contrato de reparto (#75)', () => {
     mockHorizon([transfer(reader.publicKey(), TREASURY, '0.4900000'), transfer(reader.publicKey(), TREASURY, '0.0100000')]);
 
     await expect(x402Service.settlePayment(signedPay(reader, { publisher: TREASURY }), PAPER, PRICE, TREASURY))
-      .resolves.toMatchObject({ success: true });
+      .resolves.toMatchObject({ success: true, publisherStroops: '5000000' });
+  });
+
+  it('devuelve lo que la red entregó a la editorial, con el redondeo del contrato', async () => {
+    const reader = Keypair.random();
+    // Un reparto distinto del 98% exacto: el dato tiene que salir de la red, no de
+    // una multiplicación.
+    mockHorizon([transfer(reader.publicKey(), PUBLISHER, '0.4899999'), transfer(reader.publicKey(), TREASURY, '0.0100001')]);
+
+    await expect(x402Service.settlePayment(signedPay(reader), PAPER, PRICE, PUBLISHER))
+      .resolves.toMatchObject({ publisherStroops: '4899999' });
   });
 
   it.each<[string, PayArgs, RegExp]>([

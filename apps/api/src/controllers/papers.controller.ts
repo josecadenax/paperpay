@@ -69,7 +69,13 @@ export class PapersController {
         const settlement = await x402Service.settlePayment(signaturePayload, id, amountStroops, paper.publisherWallet);
 
         if (settlement.success) {
-          this.recordSettlement(settlement.txHash, id, signaturePayload.signerPublicKey, amountStroops);
+          this.recordSettlement(
+            settlement.txHash,
+            id,
+            signaturePayload.signerPublicKey,
+            amountStroops,
+            settlement.publisherStroops,
+          );
 
           // Generar token JWT de acceso por 24 horas
           const accessToken = jwtService.issueAccessToken({
@@ -163,7 +169,13 @@ export class PapersController {
    * El dinero ya se movió: si el almacén falla, el lector igual recibe su
    * artículo y el error queda en el log para reconciliarlo a mano.
    */
-  private recordSettlement(txHash: string, paperId: string, payer: string, amountStroops: string): void {
+  private recordSettlement(
+    txHash: string,
+    paperId: string,
+    payer: string,
+    amountStroops: string,
+    publisherStroops?: string,
+  ): void {
     try {
       getPaymentStore().save({
         txHash,
@@ -171,6 +183,7 @@ export class PapersController {
         payer,
         amountStroops,
         method: 'x402',
+        publisherStroops,
       });
     } catch (err: unknown) {
       console.error(`[PapersController] Pago ${txHash} liquidado pero no guardado en el almacén:`, err);

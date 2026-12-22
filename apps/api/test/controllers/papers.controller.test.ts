@@ -128,6 +128,31 @@ describe('Papers Controller & x402 Endpoints', () => {
         expect(getPaymentStore().get(txHash)).toMatchObject({
           txHash, paperId: targetPaperId, payer, amountStroops: '5000000', method: 'x402',
         });
+        // Sin reparto reportado no se inventa un neto.
+        expect(getPaymentStore().get(txHash)?.publisherStroops).toBeUndefined();
+      } finally {
+        settlement.mockRestore();
+      }
+    });
+
+    it('guarda lo que recibió la editorial cuando el pago pasó por el contrato (#92)', async () => {
+      const txHash = '9'.repeat(64);
+      const settlement = vi.spyOn(x402Service, 'settlePayment')
+        .mockResolvedValueOnce({ success: true, txHash, publisherStroops: '4900000' });
+      const signaturePayload: X402PaymentSignatureHeader = {
+        scheme: 'exact',
+        network: 'stellar:testnet',
+        signerPublicKey: 'GB6XTESTLECTORUNAMWALLET402DEMO1234567890',
+        signature: 'mock_soroban_authorization_entry_xdr',
+      };
+
+      try {
+        const res = await request(app)
+          .get(`/api/papers/${targetPaperId}`)
+          .set('payment-signature', encodeBase64Json(signaturePayload));
+
+        expect(res.status).toBe(200);
+        expect(getPaymentStore().get(txHash)).toMatchObject({ amountStroops: '5000000', publisherStroops: '4900000' });
       } finally {
         settlement.mockRestore();
       }

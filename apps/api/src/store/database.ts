@@ -56,6 +56,13 @@ const MIGRATIONS: readonly string[] = [
      created_at      TEXT NOT NULL
    ) STRICT;
    CREATE INDEX articles_by_author ON articles (author_id);`,
+
+  // 4 · Lo que recibió la editorial en cada pago (#92). Solo lo llenan los pagos
+  // que pasan por el contrato de reparto, con el monto que Horizon reporta; queda
+  // nulo en los pagos anteriores y en los que llegan enteros a la tesorería. El
+  // índice sirve para sumar las ventas de los artículos de un autor.
+  `ALTER TABLE payments ADD COLUMN publisher_stroops TEXT;
+   CREATE INDEX payments_by_paper ON payments (paper_id);`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

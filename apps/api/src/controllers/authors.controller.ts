@@ -5,15 +5,18 @@ import {
   AuthorArticle,
   AuthorArticlesResponse,
   AuthorChallengeResponse,
+  AuthorEarnings,
   AuthorSessionResponse,
   resolvePaperPriceUsdc,
   STELLAR_NETWORK_PASSPHRASE,
 } from '@paperpay/shared';
+import { summarizeEarnings } from '../services/author-earnings.service';
 import { jwtService } from '../services/jwt.service';
 import { sep10Service } from '../services/sep10.service';
 import { hasUsdcTrustline } from '../services/stellar-account.service';
 import { getAuthorStore } from '../store/authors.store';
 import { ArticleRecord, ArticleUpdate, getArticleStore } from '../store/articles.store';
+import { getPaymentStore } from '../store/payments.store';
 
 // Las entradas externas se validan con zod antes de usarlas (AGENTS.md).
 const challengeSchema = z.object({
@@ -270,6 +273,20 @@ export class AuthorsController {
     const author = getAuthorStore().findByWallet(wallet);
     const articles = author ? getArticleStore().listByAuthor(author.id) : [];
     const response: AuthorArticlesResponse = { articles: articles.map(toAuthorArticle) };
+    res.status(200).json(response);
+  }
+
+  /**
+   * Ventas y ganancias del autor con sesión (#92): totales, por artículo y las
+   * ventas más recientes con su hash. Solo cuenta pagos ligados a un artículo que
+   * el autor tiene hoy; una wallet sin artículos recibe todo en cero.
+   */
+  public getMyEarnings(_req: Request, res: Response): void {
+    const wallet = res.locals.authorWallet as string;
+    const author = getAuthorStore().findByWallet(wallet);
+    const articles = author ? getArticleStore().listByAuthor(author.id) : [];
+    const sales = author ? getPaymentStore().listByAuthor(author.id) : [];
+    const response: AuthorEarnings = summarizeEarnings(articles, sales);
     res.status(200).json(response);
   }
 }
