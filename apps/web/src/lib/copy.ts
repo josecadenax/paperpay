@@ -346,9 +346,12 @@ export const COPY = {
   },
   authorEdit: {
     title: 'Editar artículo',
-    subtitle: 'Cambia los datos de tu artículo. El PDF se sube o reemplaza desde el panel.',
+    subtitle: 'Cambia los datos de tu artículo. El PDF se sube desde el panel.',
     back: '← Volver al panel',
     loadingLabel: 'Cargando el artículo…',
+    loadErrorTitle: 'No pudimos cargar el artículo',
+    loadErrorBody: 'Revisa tu conexión e inténtalo de nuevo.',
+    retry: 'Reintentar',
     notFoundTitle: 'No encontramos el artículo',
     notFoundBody: 'Puede que ya no exista o no sea tuyo.',
     save: 'Guardar cambios',

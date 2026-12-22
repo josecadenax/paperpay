@@ -119,6 +119,28 @@ export function AuthorEditView({ articleId }: { articleId: string }) {
     }
   }
 
+  // La carga falló antes de tener datos: se ofrece reintentar en vez de quedarse en "Cargando…".
+  if (status === 'error' && !values) {
+    return (
+      <main className="mx-auto max-w-md px-4 py-16 sm:px-6">
+        <div className={`${cardClass} p-6 text-center`} role="alert">
+          <h1 className="mb-2 font-display text-2xl font-semibold text-foreground">{authorEdit.loadErrorTitle}</h1>
+          <p className="mb-6 text-sm text-muted-foreground">{authorEdit.loadErrorBody}</p>
+          <button
+            type="button"
+            onClick={() => session && void loadArticle(session.token)}
+            className="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+          >
+            {authorEdit.retry}
+          </button>
+          <Link href="/author" className="mt-4 inline-block text-sm text-muted-foreground hover:text-foreground">
+            {authorEdit.back}
+          </Link>
+        </div>
+      </main>
+    )
+  }
+
   if (status === 'loading' || !values) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-16 sm:px-6" aria-busy="true">
