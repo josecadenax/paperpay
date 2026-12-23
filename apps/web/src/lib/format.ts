@@ -22,6 +22,27 @@ export function formatUsdcPrice(amount: number): string {
   return `$${formatUsdc(amount)}`
 }
 
+/**
+ * Monto en USDC con dos decimales a partir de stroops (entero de 7 decimales, p. ej. "7350000").
+ * Redondea desde el entero con `bigint`, a la mitad hacia arriba, sin pasar por `number`:
+ * así 0.735 sale "0.74 USDC" y no "0.73" (que es lo que daría `(0.735).toFixed(2)`).
+ */
+export function formatStroopsUsdc(stroops: string): string {
+  const total = BigInt(stroops)
+  const negative = total < 0n
+  const abs = negative ? -total : total
+  // 0.01 USDC = 100000 stroops; redondea al centésimo más cercano (mitad hacia arriba).
+  const hundredths = (abs + 50_000n) / 100_000n
+  const whole = hundredths / 100n
+  const frac = (hundredths % 100n).toString().padStart(2, '0')
+  return `${negative ? '-' : ''}${whole.toString()}.${frac} USDC`
+}
+
+/** Enlace a la transacción en el explorador de Stellar (testnet, igual que el recibo). */
+export function explorerTxUrl(txHash: string): string {
+  return `https://stellar.expert/explorer/testnet/tx/${txHash}`
+}
+
 export function formatShortDateTime(iso: string): string {
   return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(
     new Date(iso),

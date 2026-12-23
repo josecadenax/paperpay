@@ -20,6 +20,20 @@ Cuenta las mismas ventas que `GET /api/authors/earnings`, que no cambia: el resu
 
 - Con `offset`, si entra una venta nueva mientras se recorren las páginas, la siguiente página repite la última venta de la anterior. Quien arme una descarga puede quitar repetidos por `txHash`.
 
+## Panel de ganancias del autor en la web (E4), 23 de diciembre de 2026
+
+El panel del autor (`/author`) muestra lo que lleva cobrado, sobre el endpoint `GET /api/authors/earnings` (#92). Tres piezas: un resumen arriba (ventas, cobrado y recibido), una línea por artículo en su tarjeta (ventas, cobrado y recibido de ese artículo, o "Sin ventas todavía") y una sección "Últimas ventas" con las 10 más recientes, cada una con su monto neto, fecha y enlace al explorador. Los montos llegan en stroops (texto); para mostrarlos con dos decimales se redondean desde el entero con `bigint` (mitad hacia arriba), no con `number`, así una venta de 0.735 sale "0.74" y no "0.73". Las ganancias son secundarias: si el endpoint falla (fuera de un token caducado) se deja la lista de artículos intacta y no se muestra el bloque de ingresos. Se recargan tras subir un PDF o borrar un artículo.
+
+**Comprobado (a mano, la web no tiene pruebas automáticas):**
+
+- Flujo completo en local contra la API con ventas sembradas: el resumen, la línea por artículo y "Últimas ventas" muestran los montos correctos (3 ventas de 0.75: bruto 2.25, neto 2.21), un artículo sin ventas sale como "Sin ventas todavía" y los enlaces del explorador apuntan a la transacción.
+- Capturas de móvil (390 px) y escritorio en el PR; sin scroll horizontal, sin errores de consola.
+- `typecheck` y `build` de la web en verde.
+
+**No comprobado:**
+
+- Contra la API desplegada con un pago real por el contrato: queda para la prueba de punta a punta con Freighter.
+
 ## Ventas y ganancias del autor en la API (#92), 22 de diciembre de 2026
 
 Endpoint nuevo `GET /api/authors/earnings`, con sesión de autor. Devuelve los totales, una fila por artículo y las 10 ventas más recientes con su hash. Cuenta solo los pagos ligados a un artículo que el autor tiene hoy. Los montos van en stroops como texto y se suman con `bigint`. El tipo `AuthorEarnings` está en `packages/shared`.
@@ -37,7 +51,7 @@ El neto no es un 98% calculado: es lo que Horizon reporta que recibió la wallet
 
 - El endpoint contra la API desplegada: la migración 4 no se ha aplicado en la VPS.
 - Un pago real por el contrato en testnet después de este cambio, para ver `publisher_stroops` con un hash de la red.
-- La web todavía no muestra estos datos; el panel es un cambio aparte.
+- El consumo del endpoint desde la web se cubre en la sección del panel de ganancias (23 de diciembre de 2026).
 
 **Pendiente de decidir:**
 

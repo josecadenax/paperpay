@@ -3,10 +3,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { AuthorArticle } from '@paperpay/shared'
+import type { AuthorArticle, AuthorArticleEarnings, AuthorEarnings } from '@paperpay/shared'
 import { COPY } from '@/lib/copy'
+import { explorerTxUrl, formatShortDateTime, formatStroopsUsdc, shortHash } from '@/lib/format'
 import { clearAuthorSession, readAuthorSession, type AuthorSession } from '@/services/authorSession'
-import { AuthorArticleError, deleteArticle, listMyArticles, uploadArticlePdf } from '@/services/authorArticles'
+import {
+  AuthorArticleError,
+  deleteArticle,
+  getMyEarnings,
+  listMyArticles,
+  uploadArticlePdf,
+} from '@/services/authorArticles'
 
 const cardClass = 'rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]'
 
@@ -23,6 +30,8 @@ export function AuthorHomeView() {
   const [session, setSession] = useState<AuthorSession | null>(null)
   const [articles, setArticles] = useState<AuthorArticle[]>([])
   const [listState, setListState] = useState<ListState>('loading')
+  // Ganancias (#92): best-effort, no bloquean la lista si fallan.
+  const [earnings, setEarnings] = useState<AuthorEarnings | null>(null)
   // Subida del PDF que faltaba, por artículo: solo una a la vez.
   const [uploadingId, setUploadingId] = useState<string | null>(null)
   const [uploadErrorId, setUploadErrorId] = useState<string | null>(null)
@@ -49,6 +58,24 @@ export function AuthorHomeView() {
     [router],
   )
 
+  // Las ganancias son secundarias: si fallan (fuera de un token caducado) se
+  // deja la lista intacta y solo no se muestra el bloque de ingresos.
+  const loadEarnings = useCallback(
+    async (token: string) => {
+      try {
+        setEarnings(await getMyEarnings(token))
+      } catch (err) {
+        if (err instanceof AuthorArticleError && err.kind === 'session') {
+          clearAuthorSession()
+          router.replace('/author/login')
+          return
+        }
+        setEarnings(null)
+      }
+    },
+    [router],
+  )
+
   useEffect(() => {
     const saved = readAuthorSession()
     if (!saved) {
@@ -57,7 +84,8 @@ export function AuthorHomeView() {
     }
     setSession(saved)
     void loadArticles(saved.token)
-  }, [router, loadArticles])
+    void loadEarnings(saved.token)
+  }, [router, loadArticles, loadEarnings])
 
   function handleLogout() {
     clearAuthorSession()
@@ -72,6 +100,7 @@ export function AuthorHomeView() {
     try {
       await uploadArticlePdf(session.token, articleId, file)
       await loadArticles(session.token)
+      void loadEarnings(session.token)
     } catch (err) {
       if (err instanceof AuthorArticleError && err.kind === 'session') {
         clearAuthorSession()
@@ -93,6 +122,7 @@ export function AuthorHomeView() {
     try {
       await deleteArticle(session.token, articleId)
       await loadArticles(session.token)
+      void loadEarnings(session.token)
     } catch (err) {
       if (err instanceof AuthorArticleError && err.kind === 'session') {
         clearAuthorSession()
@@ -113,6 +143,11 @@ export function AuthorHomeView() {
     )
   }
 
+  const earn = COPY.authorHome.earnings
+  const byArticleEarnings = new Map<string, AuthorArticleEarnings>(
+    (earnings?.byArticle ?? []).map((row) => [row.articleId, row]),
+  )
+
   return (
     <main className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
       <div className="mb-8 flex flex-col gap-3">
@@ -129,6 +164,31 @@ export function AuthorHomeView() {
         <p className="mb-1 text-sm text-muted-foreground">{authorHome.walletLabel}</p>
         <p className="font-mono text-sm break-all text-foreground">{session.wallet}</p>
       </div>
+
+      {earnings && earnings.totals.sales > 0 && (
+        <div className={`${cardClass} mb-6 p-6`}>
+          <h2 className="mb-4 font-display text-base font-semibold text-foreground">{earn.summaryTitle}</h2>
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <p className="text-xs text-muted-foreground">{earn.sales}</p>
+              <p className="mt-1 font-mono text-xl font-semibold text-foreground">{earnings.totals.sales}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">{earn.gross}</p>
+              <p className="mt-1 font-mono text-xl font-semibold text-foreground">
+                {formatStroopsUsdc(earnings.totals.grossStroops)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">{earn.net}</p>
+              <p className="mt-1 font-mono text-xl font-semibold text-success-strong">
+                {formatStroopsUsdc(earnings.totals.netStroops)}
+              </p>
+            </div>
+          </div>
+          <p className="mt-4 text-xs text-muted-foreground">{earn.netHint}</p>
+        </div>
+      )}
 
       <div className="mb-4 flex items-center justify-between gap-4">
         <h2 className="font-display text-base font-semibold text-foreground">{authorHome.articlesTitle}</h2>
@@ -168,7 +228,9 @@ export function AuthorHomeView() {
 
       {listState === 'ready' && articles.length > 0 && (
         <ul className="mb-8 flex flex-col gap-3">
-          {articles.map((article) => (
+          {articles.map((article) => {
+            const ae = byArticleEarnings.get(article.id)
+            return (
             <li key={article.id} className={`${cardClass} p-5`}>
               <div className="mb-2 flex items-start justify-between gap-3">
                 <h3 className="font-display text-base font-semibold text-foreground">{article.title}</h3>
@@ -186,6 +248,17 @@ export function AuthorHomeView() {
               <p className="text-xs text-muted-foreground">
                 {authorHome.priceLabel}: <span className="font-mono text-foreground">${article.priceUsdc.toFixed(2)} USDC</span>
               </p>
+              {earnings &&
+                (ae && ae.sales > 0 ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {earn.sales}: <span className="font-mono text-foreground">{ae.sales}</span> · {earn.gross}:{' '}
+                    <span className="font-mono text-foreground">{formatStroopsUsdc(ae.grossStroops)}</span> ·{' '}
+                    {earn.net}:{' '}
+                    <span className="font-mono text-success-strong">{formatStroopsUsdc(ae.netStroops)}</span>
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">{earn.perArticleZero}</p>
+                ))}
               {!article.hasPdf && (
                 <div className="mt-4 border-t border-border pt-4">
                   <p className="mb-3 text-xs text-muted-foreground">{authorHome.uploadPdfHint}</p>
@@ -240,8 +313,38 @@ export function AuthorHomeView() {
                 )}
               </div>
             </li>
-          ))}
+            )
+          })}
         </ul>
+      )}
+
+      {earnings && earnings.recent.length > 0 && (
+        <div className={`${cardClass} mb-8 p-6`}>
+          <h2 className="mb-4 font-display text-base font-semibold text-foreground">{earn.recentTitle}</h2>
+          <ul className="flex flex-col divide-y divide-border">
+            {earnings.recent.map((sale) => (
+              <li key={sale.txHash} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <p className="truncate text-sm text-foreground">{sale.title}</p>
+                  <p className="text-xs text-muted-foreground">{formatShortDateTime(sale.createdAt)}</p>
+                </div>
+                <div className="flex flex-shrink-0 flex-col items-end">
+                  <span className="font-mono text-sm text-success-strong">
+                    {formatStroopsUsdc(sale.netStroops)}
+                  </span>
+                  <a
+                    href={explorerTxUrl(sale.txHash)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-xs text-muted-foreground underline hover:text-foreground"
+                  >
+                    {shortHash(sale.txHash)}
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <button

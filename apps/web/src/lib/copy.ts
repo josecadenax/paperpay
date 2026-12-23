@@ -264,6 +264,18 @@ export const COPY = {
     deleteError: 'No se pudo borrar. Intenta de nuevo.',
     priceLabel: 'Precio',
     logout: 'Cerrar sesión',
+    earnings: {
+      summaryTitle: 'Tus ganancias',
+      sales: 'Ventas',
+      gross: 'Cobrado',
+      net: 'Recibido',
+      // Pie del resumen y aclaración del neto frente al bruto.
+      netHint: '«Recibido» es lo que la red entregó a tu wallet (el 98% cuando el reparto está activo).',
+      perArticleZero: 'Sin ventas todavía',
+      recentTitle: 'Últimas ventas',
+      viewTx: 'Ver en el explorador',
+      error: 'No pudimos cargar tus ganancias.',
+    },
   },
   authorPublish: {
     title: 'Publicar artículo',
