@@ -192,6 +192,44 @@ export interface AuthorArticlesResponse {
   articles: AuthorArticle[];
 }
 
+// Ventas y ganancias del autor con sesión (#92). Los montos van en stroops de
+// USDC (7 decimales) como texto, para sumarlos y compararlos sin `number`.
+export interface AuthorEarningsTotals {
+  /** Pagos que desbloquearon un artículo. */
+  sales: number;
+  /** Lo que pagaron los lectores. */
+  grossStroops: string;
+  /**
+   * Lo que la red le entregó a la wallet del autor. No es un 98% calculado: un
+   * pago que no pasó por el contrato de reparto cuenta como venta con neto 0.
+   */
+  netStroops: string;
+}
+
+export interface AuthorArticleEarnings extends AuthorEarningsTotals {
+  articleId: string;
+  title: string;
+}
+
+/** Una venta: el pago de un lector ligado al artículo que desbloqueó. */
+export interface AuthorSale {
+  articleId: string;
+  title: string;
+  amountStroops: string;
+  netStroops: string;
+  createdAt: string;
+  /** Hash de la transacción en Stellar; se puede comprobar en el explorador. */
+  txHash: string;
+}
+
+export interface AuthorEarnings {
+  totals: AuthorEarningsTotals;
+  /** Una fila por artículo que el autor tiene hoy, también los que no han vendido. */
+  byArticle: AuthorArticleEarnings[];
+  /** Las ventas más recientes, la última primero. */
+  recent: AuthorSale[];
+}
+
 export interface HealthCheckResponse {
   status: 'ok';
   network: typeof STELLAR_NETWORK;

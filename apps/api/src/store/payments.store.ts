@@ -12,8 +12,18 @@ export interface PaymentRecord {
   /** Monto en stroops de USDC (7 decimales), como texto para no perder precisión. */
   amountStroops: string;
   method: PaymentMethod;
+  /**
+   * Lo que la red le entregó a la editorial en este pago, en stroops. Solo existe
+   * en los pagos que pasaron por el contrato de reparto; ausente en el resto.
+   */
+  publisherStroops?: string;
   /** Cuándo lo guardó la API (ISO 8601). */
   createdAt: string;
+}
+
+/** Un pago junto con el título del artículo que desbloqueó. */
+export interface ArticleSale extends PaymentRecord {
+  title: string;
 }
 
 interface PaymentRow {
@@ -22,20 +32,35 @@ interface PaymentRow {
   payer: string;
   amount_stroops: string;
   method: PaymentMethod;
+  publisher_stroops: string | null;
   created_at: string;
+}
+
+interface SaleRow extends PaymentRow {
+  title: string;
 }
 
 /** Registro durable de pagos: sobrevive reinicios y redeploys (#66). */
 export class PaymentStore {
   private readonly selectByHash: StatementSync;
   private readonly insert: StatementSync;
+  private readonly selectByAuthor: StatementSync;
 
   public constructor(db: DatabaseSync) {
     this.selectByHash = db.prepare('SELECT * FROM payments WHERE tx_hash = ?');
     this.insert = db.prepare(
-      `INSERT INTO payments (tx_hash, paper_id, payer, amount_stroops, method, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO payments (tx_hash, paper_id, payer, amount_stroops, method, publisher_stroops, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (tx_hash) DO NOTHING`,
+    );
+    // El JOIN deja fuera los pagos de un artículo que ya se borró. rowid desempata
+    // dos pagos guardados en el mismo milisegundo: el último entra primero.
+    this.selectByAuthor = db.prepare(
+      `SELECT p.*, a.title AS title
+         FROM payments p
+         JOIN articles a ON a.id = p.paper_id
+        WHERE a.author_id = ?
+        ORDER BY p.created_at DESC, p.rowid DESC`,
     );
   }
 
@@ -56,9 +81,18 @@ export class PaymentStore {
       payment.payer,
       payment.amountStroops,
       payment.method,
+      payment.publisherStroops ?? null,
       new Date().toISOString(),
     );
     return this.get(payment.txHash)!;
+  }
+
+  /** Pagos de los artículos que hoy tiene un autor, del más reciente al más antiguo. */
+  public listByAuthor(authorId: string): ArticleSale[] {
+    return (this.selectByAuthor.all(authorId) as unknown as SaleRow[]).map((row) => ({
+      ...toRecord(row),
+      title: row.title,
+    }));
   }
 }
 
@@ -69,6 +103,7 @@ function toRecord(row: PaymentRow): PaymentRecord {
     payer: row.payer,
     amountStroops: row.amount_stroops,
     method: row.method,
+    publisherStroops: row.publisher_stroops ?? undefined,
     createdAt: row.created_at,
   };
 }

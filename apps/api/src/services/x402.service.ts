@@ -9,6 +9,18 @@ import {
 import { config } from '../config';
 import { decodeBase64Json } from '../utils/base64';
 
+/** Resultado de liquidar un pago. */
+export interface SettlementResult {
+  success: boolean;
+  txHash: string;
+  /**
+   * Lo que la red le entregó a la editorial, en stroops. Solo viene cuando el
+   * pago pasó por el contrato de reparto: es el dato que el panel del autor
+   * muestra como cobrado (#92).
+   */
+  publisherStroops?: string;
+}
+
 export class X402Service {
   public createPaymentRequirement(
     paperId: string,
@@ -58,7 +70,7 @@ export class X402Service {
     paperId: string,
     amountStroops: string,
     publisherWallet: string,
-  ): Promise<{ success: boolean; txHash: string }> {
+  ): Promise<SettlementResult> {
     if (signaturePayload.scheme !== 'exact' || signaturePayload.network !== STELLAR_NETWORK ||
         !signaturePayload.signature || !signaturePayload.signerPublicKey) {
       throw new Error('Firma o clave pública del lector no proporcionada en la cabecera.');
@@ -99,7 +111,7 @@ export class X402Service {
     payload: X402PaymentSignatureHeader,
     paperId: string,
     amountStroops: string
-  ): Promise<{ success: boolean; txHash: string }> {
+  ): Promise<SettlementResult> {
     const response = await fetch(config.openZeppelinChannelsUrl, {
       method: 'POST',
       headers: {
@@ -137,7 +149,7 @@ export class X402Service {
     payload: X402PaymentSignatureHeader,
     _paperId: string,
     amountStroops: string
-  ): Promise<{ success: boolean; txHash: string }> {
+  ): Promise<SettlementResult> {
     console.log('[x402Service] Evaluando liquidación en modo SELF_SETTLE...');
 
     const { Transaction, Networks, Horizon } = await import('@stellar/stellar-sdk');
@@ -212,7 +224,7 @@ export class X402Service {
     paperId: string,
     amountStroops: string,
     publisherWallet: string,
-  ): Promise<{ success: boolean; txHash: string }> {
+  ): Promise<SettlementResult> {
     if (!config.splitterContractId) {
       throw new Error('Esta API no cobra por contrato de reparto.');
     }
@@ -256,17 +268,22 @@ export class X402Service {
 
     // stellar-sdk 13 no lee la respuesta de getTransaction del protocolo actual:
     // la confirmación sale de Horizon, que responde en JSON.
-    await this.requireSplitOnHorizon(sent.hash, signer, amountStroops, publisherWallet);
+    const publisherStroops = await this.requireSplitOnHorizon(sent.hash, signer, amountStroops, publisherWallet);
     console.log(`✅ Pago por contrato confirmado en Testnet. Hash: ${sent.hash}`);
-    return { success: true, txHash: sent.hash };
+    return { success: true, txHash: sent.hash, publisherStroops };
   }
 
+  /**
+   * Comprueba el reparto en Horizon y devuelve lo que recibió la wallet de la
+   * editorial, en stroops. Si la editorial es la tesorería (artículo sin autor
+   * propio), las dos partes caen en la misma cuenta y el resultado es el total.
+   */
   private async requireSplitOnHorizon(
     txHash: string,
     payer: string,
     amountStroops: string,
     publisherWallet: string,
-  ): Promise<void> {
+  ): Promise<string> {
     const deadline = Date.now() + 30_000;
     let transaction: { successful?: boolean } | null = null;
     while (Date.now() < deadline) {
@@ -295,6 +312,7 @@ export class X402Service {
     const changes = body._embedded?.records?.[0]?.asset_balance_changes ?? [];
     const allowed = new Set([publisherWallet, config.stellarTreasuryPublicKey]);
     let total = BigInt(0);
+    let toPublisher = BigInt(0);
     for (const change of changes) {
       const stroops = parseStroops(change.amount);
       if (change.type !== 'transfer' || change.from !== payer || !change.to || !allowed.has(change.to) ||
@@ -302,10 +320,12 @@ export class X402Service {
         throw new Error('El contrato movió fondos distintos de los esperados.');
       }
       total += stroops;
+      if (change.to === publisherWallet) toPublisher += stroops;
     }
     if (total !== BigInt(amountStroops)) {
       throw new Error('El contrato no cobró el precio exacto del artículo.');
     }
+    return toPublisher.toString();
   }
 }
 
