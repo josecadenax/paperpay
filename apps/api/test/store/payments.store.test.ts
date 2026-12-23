@@ -73,4 +73,36 @@ describe('PaymentStore', () => {
     // El pago sigue guardado: el hash no se puede reusar.
     expect(payments.get('1'.repeat(64))).toBeDefined();
   });
+
+  it('pages the sales of one author in the same order as the full list', () => {
+    const { authors, articles, payments } = newStores();
+    authors.upsert({ id: 'a1', wallet: Keypair.random().publicKey(), displayName: 'Etzel' });
+    authors.upsert({ id: 'a2', wallet: Keypair.random().publicKey(), displayName: 'Daniela' });
+    const mine = newArticle(articles, 'a1', 'Mío');
+    const theirs = newArticle(articles, 'a2', 'Ajeno');
+    for (let i = 1; i <= 5; i += 1) {
+      payments.save({ txHash: String(i).repeat(64), paperId: mine, payer: PAYER, amountStroops: '5000000', method: 'x402' });
+    }
+    payments.save({ txHash: '9'.repeat(64), paperId: theirs, payer: PAYER, amountStroops: '5000000', method: 'x402' });
+
+    expect(payments.countByAuthor('a1')).toBe(5);
+    expect(payments.countByAuthor('nadie')).toBe(0);
+
+    const all = payments.listByAuthor('a1').map((sale) => sale.txHash);
+    const pages = [0, 2, 4, 6].flatMap((offset) => payments.pageByAuthor('a1', 2, offset).map((sale) => sale.txHash));
+    expect(pages).toEqual(all);
+    expect(payments.pageByAuthor('a1', 2, 4)).toHaveLength(1);
+    expect(payments.pageByAuthor('a1', 2, 0)[0].title).toBe('Mío');
+  });
+
+  it('stops counting the sales of a deleted article in the pages too', () => {
+    const { authors, articles, payments } = newStores();
+    authors.upsert({ id: 'a1', wallet: Keypair.random().publicKey(), displayName: 'Etzel' });
+    const id = newArticle(articles, 'a1', 'Borrado');
+    payments.save({ txHash: '1'.repeat(64), paperId: id, payer: PAYER, amountStroops: '5000000', method: 'x402' });
+    articles.delete(id);
+
+    expect(payments.countByAuthor('a1')).toBe(0);
+    expect(payments.pageByAuthor('a1', 10, 0)).toEqual([]);
+  });
 });

@@ -1,9 +1,30 @@
-import type { AuthorArticleEarnings, AuthorEarnings } from '@paperpay/shared';
+import type { AuthorArticleEarnings, AuthorEarnings, AuthorSale, AuthorSaleDetail } from '@paperpay/shared';
 import type { ArticleRecord } from '../store/articles.store';
 import type { ArticleSale } from '../store/payments.store';
 
 /** Cuántas ventas recientes viajan en la respuesta. */
 export const RECENT_SALES_LIMIT = 10;
+
+/** Tamaño de página del historial de ventas: el que se usa si no se pide otro, y el tope. */
+export const SALES_PAGE_DEFAULT_LIMIT = 50;
+export const SALES_PAGE_MAX_LIMIT = 200;
+
+/** Un pago guardado, como lo ve el autor: sin la wallet del lector. */
+function toAuthorSale(sale: ArticleSale): AuthorSale {
+  return {
+    articleId: sale.paperId,
+    title: sale.title,
+    amountStroops: sale.amountStroops,
+    netStroops: sale.publisherStroops ?? '0',
+    createdAt: sale.createdAt,
+    txHash: sale.txHash,
+  };
+}
+
+/** Lo mismo para el historial, con el método del pago. */
+export function toAuthorSaleDetail(sale: ArticleSale): AuthorSaleDetail {
+  return { ...toAuthorSale(sale), method: sale.method };
+}
 
 /**
  * Suma las ventas de un autor (#92). Recibe sus artículos y los pagos ligados a
@@ -46,14 +67,7 @@ export function summarizeEarnings(articles: ArticleRecord[], sales: ArticleSale[
   const recent = sales
     .filter((sale) => sums.has(sale.paperId))
     .slice(0, RECENT_SALES_LIMIT)
-    .map((sale) => ({
-      articleId: sale.paperId,
-      title: sale.title,
-      amountStroops: sale.amountStroops,
-      netStroops: sale.publisherStroops ?? '0',
-      createdAt: sale.createdAt,
-      txHash: sale.txHash,
-    }));
+    .map(toAuthorSale);
 
   return {
     totals: { sales: totalSales, grossStroops: totalGross.toString(), netStroops: totalNet.toString() },

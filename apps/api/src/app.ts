@@ -27,6 +27,7 @@ app.post('/api/authors/articles', requireAuthor, (req, res) => authorsController
 app.get('/api/authors/articles', requireAuthor, (req, res) => authorsController.getMyArticles(req, res));
 // Ventas y ganancias del autor: solo pagos ligados a sus artículos (#92).
 app.get('/api/authors/earnings', requireAuthor, (req, res) => authorsController.getMyEarnings(req, res));
+app.get('/api/authors/earnings/sales', requireAuthor, (req, res) => authorsController.getMySales(req, res));
 // Editar metadatos o borrar un artículo propio.
 app.patch('/api/authors/articles/:id', requireAuthor, (req, res) => authorsController.patchArticle(req, res));
 app.delete('/api/authors/articles/:id', requireAuthor, (req, res) => authorsController.deleteArticle(req, res));

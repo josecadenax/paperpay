@@ -45,6 +45,8 @@ export class PaymentStore {
   private readonly selectByHash: StatementSync;
   private readonly insert: StatementSync;
   private readonly selectByAuthor: StatementSync;
+  private readonly selectPageByAuthor: StatementSync;
+  private readonly countByAuthorStmt: StatementSync;
 
   public constructor(db: DatabaseSync) {
     this.selectByHash = db.prepare('SELECT * FROM payments WHERE tx_hash = ?');
@@ -61,6 +63,21 @@ export class PaymentStore {
          JOIN articles a ON a.id = p.paper_id
         WHERE a.author_id = ?
         ORDER BY p.created_at DESC, p.rowid DESC`,
+    );
+    // Mismo filtro y mismo orden que la lista completa, de a una página.
+    this.selectPageByAuthor = db.prepare(
+      `SELECT p.*, a.title AS title
+         FROM payments p
+         JOIN articles a ON a.id = p.paper_id
+        WHERE a.author_id = ?
+        ORDER BY p.created_at DESC, p.rowid DESC
+        LIMIT ? OFFSET ?`,
+    );
+    this.countByAuthorStmt = db.prepare(
+      `SELECT COUNT(*) AS total
+         FROM payments p
+         JOIN articles a ON a.id = p.paper_id
+        WHERE a.author_id = ?`,
     );
   }
 
@@ -93,6 +110,19 @@ export class PaymentStore {
       ...toRecord(row),
       title: row.title,
     }));
+  }
+
+  /** Una página de esas mismas ventas: `limit` filas a partir de `offset`. */
+  public pageByAuthor(authorId: string, limit: number, offset: number): ArticleSale[] {
+    return (this.selectPageByAuthor.all(authorId, limit, offset) as unknown as SaleRow[]).map((row) => ({
+      ...toRecord(row),
+      title: row.title,
+    }));
+  }
+
+  /** Cuántas ventas tiene el autor en los artículos que hoy son suyos. */
+  public countByAuthor(authorId: string): number {
+    return (this.countByAuthorStmt.get(authorId) as { total: number }).total;
   }
 }
 

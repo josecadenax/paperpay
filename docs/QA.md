@@ -1,5 +1,25 @@
 # Estado de QA
 
+## Historial de ventas del autor por páginas en la API, 23 de diciembre de 2026
+
+Endpoint nuevo `GET /api/authors/earnings/sales?limit=&offset=`, con sesión de autor. Devuelve una página de ventas, la más reciente primero, y `total` para saber si quedan más. Cada venta trae artículo, título, bruto (`amountStroops`), neto (`netStroops`), método, fecha y hash; la wallet del lector no sale. `limit` va de 1 a 200 (50 si no se manda) y `offset` empieza en 0. El tipo `AuthorSalesPage` está en `packages/shared`.
+
+Cuenta las mismas ventas que `GET /api/authors/earnings`, que no cambia: el resumen sigue trayendo solo las 10 más recientes. Sirve para el "ver más" del panel y para armar una descarga recorriendo las páginas.
+
+**Comprobado:**
+
+- API: `pnpm test` en verde (166/166). Pruebas nuevas: recorrer 13 ventas de a 5 sin repetir ni saltar ninguna y en el mismo orden que la lista completa, ventas de otro autor fuera, página vacía pasado el final con su `total`, método y neto de un pago verificado por hash, `401` sin sesión o con token de lectura, y `400` con `limit` u `offset` que no son enteros en rango (cero, negativos, decimales, texto, repetidos).
+- `typecheck` y `build` de API y web en verde.
+
+**No comprobado:**
+
+- El endpoint contra la API desplegada.
+- La web todavía no lo usa; el "ver más" y la descarga son un cambio aparte.
+
+**A tener en cuenta:**
+
+- Con `offset`, si entra una venta nueva mientras se recorren las páginas, la siguiente página repite la última venta de la anterior. Quien arme una descarga puede quitar repetidos por `txHash`.
+
 ## Ventas y ganancias del autor en la API (#92), 22 de diciembre de 2026
 
 Endpoint nuevo `GET /api/authors/earnings`, con sesión de autor. Devuelve los totales, una fila por artículo y las 10 ventas más recientes con su hash. Cuenta solo los pagos ligados a un artículo que el autor tiene hoy. Los montos van en stroops como texto y se suman con `bigint`. El tipo `AuthorEarnings` está en `packages/shared`.
