@@ -275,6 +275,17 @@ export const COPY = {
       recentTitle: 'Últimas ventas',
       viewTx: 'Ver en el explorador',
       error: 'No pudimos cargar tus ganancias.',
+      // Historial de ventas paginado y descarga (#95).
+      countSeparator: 'de', // "10 de 42"
+      loadMore: 'Ver más',
+      loadingMore: 'Cargando…',
+      loadMoreError: 'No pudimos cargar más ventas.',
+      downloadCsv: 'Descargar CSV',
+      downloadingCsv: 'Generando…',
+      csvError: 'No pudimos generar la descarga.',
+      // Cómo se cobró, para la columna «método» del CSV.
+      methodX402: 'liquidado',
+      methodPollar: 'verificado',
     },
   },
   authorPublish: {

@@ -3,21 +3,44 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { AuthorArticle, AuthorArticleEarnings, AuthorEarnings } from '@paperpay/shared'
+import type {
+  AuthorArticle,
+  AuthorArticleEarnings,
+  AuthorEarnings,
+  AuthorSaleDetail,
+} from '@paperpay/shared'
 import { COPY } from '@/lib/copy'
 import { explorerTxUrl, formatShortDateTime, formatStroopsUsdc, shortHash } from '@/lib/format'
+import { buildSalesCsv } from '@/lib/salesCsv'
 import { clearAuthorSession, readAuthorSession, type AuthorSession } from '@/services/authorSession'
 import {
   AuthorArticleError,
   deleteArticle,
   getMyEarnings,
+  getMySalesPage,
   listMyArticles,
   uploadArticlePdf,
 } from '@/services/authorArticles'
 
 const cardClass = 'rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]'
 
+// Cuántas ventas trae cada «ver más»; la descarga recorre en páginas más grandes.
+const SALES_PAGE_SIZE = 10
+const CSV_PAGE_SIZE = 200
+
 type ListState = 'loading' | 'ready' | 'error'
+type SalesState = 'loading' | 'ready' | 'error'
+
+/** Junta páginas de ventas quitando repetidos por hash (el offset puede repetir el borde). */
+function mergeSalesByHash(current: AuthorSaleDetail[], next: AuthorSaleDetail[]): AuthorSaleDetail[] {
+  const seen = new Set(current.map((sale) => sale.txHash))
+  return [...current, ...next.filter((sale) => !seen.has(sale.txHash))]
+}
+
+/** Cómo se cobró, para la columna «método» del CSV. */
+function methodLabel(method: AuthorSaleDetail['method']): string {
+  return method === 'pollar' ? COPY.authorHome.earnings.methodPollar : COPY.authorHome.earnings.methodX402
+}
 
 /*
  * Casa del autor tras iniciar sesión (E5/E4). Muestra la wallet de cobro y lista
@@ -32,6 +55,14 @@ export function AuthorHomeView() {
   const [listState, setListState] = useState<ListState>('loading')
   // Ganancias (#92): best-effort, no bloquean la lista si fallan.
   const [earnings, setEarnings] = useState<AuthorEarnings | null>(null)
+  // Historial de ventas paginado (#95): alimenta «Últimas ventas», el «ver más» y el CSV.
+  const [sales, setSales] = useState<AuthorSaleDetail[]>([])
+  const [salesTotal, setSalesTotal] = useState(0)
+  const [salesState, setSalesState] = useState<SalesState>('loading')
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState(false)
+  const [csvWorking, setCsvWorking] = useState(false)
+  const [csvError, setCsvError] = useState(false)
   // Subida del PDF que faltaba, por artículo: solo una a la vez.
   const [uploadingId, setUploadingId] = useState<string | null>(null)
   const [uploadErrorId, setUploadErrorId] = useState<string | null>(null)
@@ -76,6 +107,28 @@ export function AuthorHomeView() {
     [router],
   )
 
+  // Primera página del historial de ventas. También secundaria: si falla, el panel sigue.
+  const loadSales = useCallback(
+    async (token: string) => {
+      setSalesState('loading')
+      setLoadMoreError(false)
+      try {
+        const page = await getMySalesPage(token, SALES_PAGE_SIZE, 0)
+        setSales(page.sales)
+        setSalesTotal(page.total)
+        setSalesState('ready')
+      } catch (err) {
+        if (err instanceof AuthorArticleError && err.kind === 'session') {
+          clearAuthorSession()
+          router.replace('/author/login')
+          return
+        }
+        setSalesState('error')
+      }
+    },
+    [router],
+  )
+
   useEffect(() => {
     const saved = readAuthorSession()
     if (!saved) {
@@ -85,7 +138,8 @@ export function AuthorHomeView() {
     setSession(saved)
     void loadArticles(saved.token)
     void loadEarnings(saved.token)
-  }, [router, loadArticles, loadEarnings])
+    void loadSales(saved.token)
+  }, [router, loadArticles, loadEarnings, loadSales])
 
   function handleLogout() {
     clearAuthorSession()
@@ -101,6 +155,7 @@ export function AuthorHomeView() {
       await uploadArticlePdf(session.token, articleId, file)
       await loadArticles(session.token)
       void loadEarnings(session.token)
+      void loadSales(session.token)
     } catch (err) {
       if (err instanceof AuthorArticleError && err.kind === 'session') {
         clearAuthorSession()
@@ -123,6 +178,7 @@ export function AuthorHomeView() {
       await deleteArticle(session.token, articleId)
       await loadArticles(session.token)
       void loadEarnings(session.token)
+      void loadSales(session.token)
     } catch (err) {
       if (err instanceof AuthorArticleError && err.kind === 'session') {
         clearAuthorSession()
@@ -132,6 +188,65 @@ export function AuthorHomeView() {
       setDeleteErrorId(articleId)
     } finally {
       setDeletingId(null)
+    }
+  }
+
+  // Trae la siguiente página y la agrega, sin repetir ventas que ya estén en la lista.
+  async function handleLoadMore() {
+    if (!session || loadingMore) return
+    setLoadingMore(true)
+    setLoadMoreError(false)
+    try {
+      const page = await getMySalesPage(session.token, SALES_PAGE_SIZE, sales.length)
+      setSalesTotal(page.total)
+      setSales((current) => mergeSalesByHash(current, page.sales))
+    } catch (err) {
+      if (err instanceof AuthorArticleError && err.kind === 'session') {
+        clearAuthorSession()
+        router.replace('/author/login')
+        return
+      }
+      setLoadMoreError(true)
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+
+  // Recorre todas las páginas y baja el historial completo como CSV (montos exactos).
+  async function handleDownloadCsv() {
+    if (!session || csvWorking) return
+    setCsvWorking(true)
+    setCsvError(false)
+    try {
+      let all: AuthorSaleDetail[] = []
+      let total = Infinity
+      // Recorre de a páginas grandes hasta juntar todas; dedup por hash cubre el borde del offset.
+      while (all.length < total) {
+        const page = await getMySalesPage(session.token, CSV_PAGE_SIZE, all.length)
+        total = page.total
+        if (page.sales.length === 0) break
+        const merged = mergeSalesByHash(all, page.sales)
+        // Si una página no aportó ninguna venta nueva, no hay más que traer: corta.
+        if (merged.length === all.length) break
+        all = merged
+      }
+      const csv = buildSalesCsv(all, methodLabel)
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `paperpay-ventas-${new Date().toISOString().slice(0, 10)}.csv`
+      link.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      if (err instanceof AuthorArticleError && err.kind === 'session') {
+        clearAuthorSession()
+        router.replace('/author/login')
+        return
+      }
+      setCsvError(true)
+    } finally {
+      setCsvWorking(false)
     }
   }
 
@@ -318,32 +433,99 @@ export function AuthorHomeView() {
         </ul>
       )}
 
-      {earnings && earnings.recent.length > 0 && (
+      {(salesState !== 'ready' || salesTotal > 0) && (
         <div className={`${cardClass} mb-8 p-6`}>
-          <h2 className="mb-4 font-display text-base font-semibold text-foreground">{earn.recentTitle}</h2>
-          <ul className="flex flex-col divide-y divide-border">
-            {earnings.recent.map((sale) => (
-              <li key={sale.txHash} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  <p className="truncate text-sm text-foreground">{sale.title}</p>
-                  <p className="text-xs text-muted-foreground">{formatShortDateTime(sale.createdAt)}</p>
-                </div>
-                <div className="flex flex-shrink-0 flex-col items-end">
-                  <span className="font-mono text-sm text-success-strong">
-                    {formatStroopsUsdc(sale.netStroops)}
-                  </span>
-                  <a
-                    href={explorerTxUrl(sale.txHash)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-mono text-xs text-muted-foreground underline hover:text-foreground"
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <h2 className="font-display text-base font-semibold text-foreground">{earn.recentTitle}</h2>
+            {salesTotal > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleDownloadCsv()}
+                disabled={csvWorking}
+                aria-busy={csvWorking}
+                className="inline-flex min-h-[44px] flex-shrink-0 items-center rounded-xl border border-border px-4 text-sm font-medium text-foreground transition-colors hover:border-border-strong disabled:cursor-wait disabled:opacity-60"
+              >
+                {csvWorking ? earn.downloadingCsv : earn.downloadCsv}
+              </button>
+            )}
+          </div>
+
+          {salesState === 'loading' && sales.length === 0 && (
+            <p className="text-sm text-muted-foreground" aria-busy="true">
+              {authorHome.loading}
+            </p>
+          )}
+
+          {salesState === 'error' && (
+            <div role="alert">
+              <p className="mb-3 text-sm text-muted-foreground">{earn.loadMoreError}</p>
+              <button
+                type="button"
+                onClick={() => void loadSales(session.token)}
+                className="min-h-[44px] rounded-xl border border-border px-5 text-sm font-medium text-foreground transition-colors hover:border-border-strong"
+              >
+                {authorHome.retry}
+              </button>
+            </div>
+          )}
+
+          {sales.length > 0 && (
+            <>
+              <ul className="flex flex-col divide-y divide-border">
+                {sales.map((sale) => (
+                  <li
+                    key={sale.txHash}
+                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                   >
-                    {shortHash(sale.txHash)}
-                  </a>
-                </div>
-              </li>
-            ))}
-          </ul>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm text-foreground">{sale.title}</p>
+                      <p className="text-xs text-muted-foreground">{formatShortDateTime(sale.createdAt)}</p>
+                    </div>
+                    <div className="flex flex-shrink-0 flex-col items-end">
+                      <span className="font-mono text-sm text-success-strong">
+                        {formatStroopsUsdc(sale.netStroops)}
+                      </span>
+                      <a
+                        href={explorerTxUrl(sale.txHash)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono text-xs text-muted-foreground underline hover:text-foreground"
+                      >
+                        {shortHash(sale.txHash)}
+                      </a>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-4 flex flex-col items-center gap-2">
+                <p className="font-mono text-xs text-muted-foreground">
+                  {sales.length} {earn.countSeparator} {salesTotal}
+                </p>
+                {sales.length < salesTotal && (
+                  <button
+                    type="button"
+                    onClick={() => void handleLoadMore()}
+                    disabled={loadingMore}
+                    aria-busy={loadingMore}
+                    className="min-h-[48px] w-full rounded-xl border border-border px-5 text-sm font-medium text-foreground transition-colors hover:border-border-strong disabled:cursor-wait disabled:opacity-60"
+                  >
+                    {loadingMore ? earn.loadingMore : earn.loadMore}
+                  </button>
+                )}
+                {loadMoreError && (
+                  <p role="alert" className="text-xs text-error">
+                    {earn.loadMoreError}
+                  </p>
+                )}
+                {csvError && (
+                  <p role="alert" className="text-xs text-error">
+                    {earn.csvError}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
         </div>
       )}
 

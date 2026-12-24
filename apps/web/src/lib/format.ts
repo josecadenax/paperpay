@@ -38,6 +38,20 @@ export function formatStroopsUsdc(stroops: string): string {
   return `${negative ? '-' : ''}${whole.toString()}.${frac} USDC`
 }
 
+/**
+ * Monto en USDC a partir de stroops, con la precisión exacta de la red (hasta 7
+ * decimales, sin ceros de más) y sin sufijo. Para la descarga en CSV, donde conviene
+ * el valor exacto (0.735) y no el redondeado a dos decimales que ve el autor.
+ */
+export function stroopsToUsdcExact(stroops: string): string {
+  const total = BigInt(stroops)
+  const negative = total < 0n
+  const abs = (negative ? -total : total).toString().padStart(8, '0')
+  const whole = abs.slice(0, -7)
+  const frac = abs.slice(-7).replace(/0+$/, '')
+  return `${negative ? '-' : ''}${whole}${frac ? `.${frac}` : ''}`
+}
+
 /** Enlace a la transacción en el explorador de Stellar (testnet, igual que el recibo). */
 export function explorerTxUrl(txHash: string): string {
   return `https://stellar.expert/explorer/testnet/tx/${txHash}`

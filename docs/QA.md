@@ -1,5 +1,19 @@
 # Estado de QA
 
+## Historial de ventas en el panel: paginado y descarga CSV (E4), 24 de diciembre de 2026
+
+El panel del autor (`/author`) ahora arma «Últimas ventas» sobre el endpoint paginado `GET /api/authors/earnings/sales` (#95), no sobre las 10 del resumen. Trae la primera página (10 ventas) y un botón «Ver más» agrega la siguiente; muestra «N de total». Un botón «Descargar CSV» recorre todas las páginas (de a 200) y baja el historial completo como CSV. Al recorrer con `offset` se quitan repetidos por `txHash`, por si entra una venta nueva a mitad del recorrido. Los montos del CSV van con la precisión exacta de la red (desde el entero de stroops), no redondeados; en la lista se siguen viendo redondeados a dos decimales.
+
+**Comprobado (a mano, la web no tiene pruebas automáticas):**
+
+- En local contra la API con 13 ventas sembradas (una a 0.735, dos verificadas por hash con neto 0): la lista muestra 10 y «10 de 13», «Ver más» completa a «13 de 13» y oculta el botón, los netos salen 0.74 y 0.00 según el caso, y los enlaces del explorador apuntan a la transacción.
+- La descarga: un CSV con encabezado y las 13 filas, montos exactos (`0.735`, `0.7203`, `0` en las verificadas), método «liquidado»/«verificado» y el hash completo; sin repetidos.
+- Capturas de móvil (390 px) y escritorio en el PR; sin scroll horizontal, sin errores de consola. `typecheck` y `build` de la web en verde.
+
+**No comprobado:**
+
+- Contra la API desplegada con ventas reales por el contrato: queda para la prueba de punta a punta con Freighter.
+
 ## Historial de ventas del autor por páginas en la API, 23 de diciembre de 2026
 
 Endpoint nuevo `GET /api/authors/earnings/sales?limit=&offset=`, con sesión de autor. Devuelve una página de ventas, la más reciente primero, y `total` para saber si quedan más. Cada venta trae artículo, título, bruto (`amountStroops`), neto (`netStroops`), método, fecha y hash; la wallet del lector no sale. `limit` va de 1 a 200 (50 si no se manda) y `offset` empieza en 0. El tipo `AuthorSalesPage` está en `packages/shared`.
