@@ -22,6 +22,36 @@ export function formatUsdcPrice(amount: number): string {
   return `$${formatUsdc(amount)}`
 }
 
+/**
+ * Monto en USDC a partir de stroops, con la precisión exacta de la red (hasta 7
+ * decimales, sin ceros de más) y sin sufijo. Trabaja sobre el texto del entero, no
+ * sobre `number`, así no hay error de punto flotante: "7350000" → "0.735".
+ */
+export function stroopsToUsdcExact(stroops: string): string {
+  const total = BigInt(stroops)
+  const negative = total < 0n
+  const abs = (negative ? -total : total).toString().padStart(8, '0')
+  const whole = abs.slice(0, -7)
+  const frac = abs.slice(-7).replace(/0+$/, '')
+  return `${negative ? '-' : ''}${whole}${frac ? `.${frac}` : ''}`
+}
+
+/**
+ * Monto en USDC para mostrar, exacto (no redondeado) y con el sufijo, con dos
+ * decimales como mínimo: "7350000" → "0.735 USDC", "5000000" → "0.50 USDC". Así la
+ * cifra del panel coincide al decimal con el explorador (importa para el entregable 2).
+ */
+export function formatStroopsUsdc(stroops: string): string {
+  const exact = stroopsToUsdcExact(stroops)
+  const [whole, frac = ''] = exact.split('.')
+  return `${whole}.${frac.padEnd(2, '0')} USDC`
+}
+
+/** Enlace a la transacción en el explorador de Stellar (testnet, igual que el recibo). */
+export function explorerTxUrl(txHash: string): string {
+  return `https://stellar.expert/explorer/testnet/tx/${txHash}`
+}
+
 export function formatShortDateTime(iso: string): string {
   return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(
     new Date(iso),
