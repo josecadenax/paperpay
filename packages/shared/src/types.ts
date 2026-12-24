@@ -222,6 +222,21 @@ export interface AuthorSale {
   txHash: string;
 }
 
+/** Una venta en el historial: suma cómo llegó el pago. */
+export interface AuthorSaleDetail extends AuthorSale {
+  /** `x402`: la API liquidó el pago (Freighter). `pollar`: se verificó por su hash. */
+  method: 'pollar' | 'x402';
+}
+
+/** Una página del historial de ventas del autor, la venta más reciente primero. */
+export interface AuthorSalesPage {
+  /** Ventas del autor en total, para saber si quedan más páginas. */
+  total: number;
+  limit: number;
+  offset: number;
+  sales: AuthorSaleDetail[];
+}
+
 export interface AuthorEarnings {
   totals: AuthorEarningsTotals;
   /** Una fila por artículo que el autor tiene hoy, también los que no han vendido. */

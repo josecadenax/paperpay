@@ -6,11 +6,17 @@ import {
   AuthorArticlesResponse,
   AuthorChallengeResponse,
   AuthorEarnings,
+  AuthorSalesPage,
   AuthorSessionResponse,
   resolvePaperPriceUsdc,
   STELLAR_NETWORK_PASSPHRASE,
 } from '@paperpay/shared';
-import { summarizeEarnings } from '../services/author-earnings.service';
+import {
+  SALES_PAGE_DEFAULT_LIMIT,
+  SALES_PAGE_MAX_LIMIT,
+  summarizeEarnings,
+  toAuthorSaleDetail,
+} from '../services/author-earnings.service';
 import { jwtService } from '../services/jwt.service';
 import { sep10Service } from '../services/sep10.service';
 import { hasUsdcTrustline } from '../services/stellar-account.service';
@@ -52,6 +58,16 @@ const updateArticleSchema = z.object({
   previewSnippet: z.string().trim().min(1, 'Falta la vista previa.').max(2000).optional(),
   references: z.array(z.string().trim().min(1)).max(500).optional(),
   priceUsdc: z.number().positive().optional(),
+});
+
+// Paginación del historial de ventas. Los parámetros llegan como texto en la URL:
+// solo se aceptan enteros escritos en dígitos.
+const wholeNumber = z.string().regex(/^\d{1,9}$/).transform(Number);
+const salesPageSchema = z.object({
+  limit: wholeNumber
+    .pipe(z.number().min(1).max(SALES_PAGE_MAX_LIMIT))
+    .default(String(SALES_PAGE_DEFAULT_LIMIT)),
+  offset: wholeNumber.default('0'),
 });
 
 // El PDF llega como cuerpo binario crudo; su firma empieza con "%PDF-".
@@ -287,6 +303,34 @@ export class AuthorsController {
     const articles = author ? getArticleStore().listByAuthor(author.id) : [];
     const sales = author ? getPaymentStore().listByAuthor(author.id) : [];
     const response: AuthorEarnings = summarizeEarnings(articles, sales);
+    res.status(200).json(response);
+  }
+
+  /**
+   * Historial de ventas del autor con sesión, de a una página (`limit`, `offset`),
+   * la venta más reciente primero. Cuenta las mismas ventas que el resumen de
+   * ganancias; `total` dice cuántas hay para saber si quedan más páginas.
+   */
+  public getMySales(req: Request, res: Response): void {
+    const parsed = salesPageSchema.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'INVALID_QUERY',
+        message: `limit va de 1 a ${SALES_PAGE_MAX_LIMIT} y offset es un entero desde 0.`,
+      });
+      return;
+    }
+
+    const { limit, offset } = parsed.data;
+    const wallet = res.locals.authorWallet as string;
+    const author = getAuthorStore().findByWallet(wallet);
+    const store = getPaymentStore();
+    const response: AuthorSalesPage = {
+      total: author ? store.countByAuthor(author.id) : 0,
+      limit,
+      offset,
+      sales: author ? store.pageByAuthor(author.id, limit, offset).map(toAuthorSaleDetail) : [],
+    };
     res.status(200).json(response);
   }
 }

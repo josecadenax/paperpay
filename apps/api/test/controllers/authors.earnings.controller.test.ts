@@ -62,6 +62,10 @@ function earnings(token: string) {
   return request(app).get('/api/authors/earnings').set('authorization', `Bearer ${token}`);
 }
 
+function sales(token: string, query = '') {
+  return request(app).get(`/api/authors/earnings/sales${query}`).set('authorization', `Bearer ${token}`);
+}
+
 describe('Authors Controller · ganancias (#92)', () => {
   beforeEach(() => {
     mockedTrustline.mockReset();
@@ -140,5 +144,83 @@ describe('Authors Controller · ganancias (#92)', () => {
 
     const res = await earnings(token);
     expect(res.body).toEqual({ totals: { sales: 0, grossStroops: '0', netStroops: '0' }, byArticle: [], recent: [] });
+  });
+});
+
+describe('Authors Controller · historial de ventas paginado', () => {
+  beforeEach(() => {
+    mockedTrustline.mockReset();
+    mockedTrustline.mockResolvedValue(true);
+  });
+
+  it('asks for an author session', async () => {
+    expect((await request(app).get('/api/authors/earnings/sales')).status).toBe(401);
+
+    const reader = jwtService.issueAccessToken({ sub: Keypair.random().publicKey(), paperId: 'p', txHash: 'a'.repeat(64) });
+    expect((await sales(reader)).status).toBe(401);
+  });
+
+  it('returns an empty page for a wallet that has not published', async () => {
+    const res = await sales(await authorToken(Keypair.random()));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ total: 0, limit: 50, offset: 0, sales: [] });
+  });
+
+  it('walks every sale of the author once, newest first, and none of another author', async () => {
+    const token = await authorToken(Keypair.random());
+    const other = await authorToken(Keypair.random());
+    const mine = await createArticle(token, 'Mío', 0.5);
+    const foreign = await createArticle(other, 'Ajeno', 0.5);
+
+    const hashes: string[] = [];
+    for (let i = 0; i < 12; i += 1) hashes.push(pay(mine, '5000000', '4900000'));
+    pay(foreign, '5000000', '4900000');
+    hashes.push(pay(mine, '5000000')); // verificado por hash: sin neto
+
+    const seen: string[] = [];
+    for (let offset = 0; ; offset += 5) {
+      const res = await sales(token, `?limit=5&offset=${offset}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ total: 13, limit: 5, offset });
+      if (res.body.sales.length === 0) break;
+      seen.push(...res.body.sales.map((sale: { txHash: string }) => sale.txHash));
+    }
+    expect(seen).toEqual([...hashes].reverse());
+
+    const first = (await sales(token, '?limit=2')).body.sales;
+    expect(first[0]).toMatchObject({
+      articleId: mine, title: 'Mío', amountStroops: '5000000', netStroops: '0', method: 'pollar', txHash: hashes[12],
+    });
+    expect(first[1]).toMatchObject({ netStroops: '4900000', method: 'x402', txHash: hashes[11] });
+    expect(first[0].createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    // Nada que identifique al lector sale en la respuesta.
+    expect(JSON.stringify(first)).not.toMatch(/payer/);
+
+    // El historial cuenta las mismas ventas que el resumen.
+    expect((await earnings(token)).body.totals.sales).toBe(13);
+    expect((await sales(other)).body.total).toBe(1);
+  });
+
+  it('returns an empty page past the end, with the total', async () => {
+    const token = await authorToken(Keypair.random());
+    const id = await createArticle(token, 'Uno', 0.5);
+    pay(id, '5000000', '4900000');
+
+    const res = await sales(token, '?offset=10');
+    expect(res.body).toEqual({ total: 1, limit: 50, offset: 10, sales: [] });
+  });
+
+  it('accepts the largest page and rejects anything that is not a whole number in range', async () => {
+    const token = await authorToken(Keypair.random());
+    expect((await sales(token, '?limit=200')).status).toBe(200);
+
+    for (const query of [
+      '?limit=0', '?limit=201', '?limit=-1', '?limit=abc', '?limit=1.5', '?limit=', '?limit=1e2',
+      '?offset=-1', '?offset=abc', '?offset=1.5', '?limit=5&limit=6', '?offset=99999999999',
+    ]) {
+      const res = await sales(token, query);
+      expect(res.status, query).toBe(400);
+      expect(res.body.error).toBe('INVALID_QUERY');
+    }
   });
 });
