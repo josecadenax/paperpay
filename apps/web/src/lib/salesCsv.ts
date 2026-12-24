@@ -1,8 +1,8 @@
 import type { AuthorSaleDetail } from '@paperpay/shared'
-import { stroopsToUsdcExact } from '@/lib/format'
+import { explorerTxUrl, stroopsToUsdcExact } from '@/lib/format'
 
 // Encabezados sin acentos para que abran limpios en cualquier hoja de cálculo.
-const HEADER = ['fecha', 'articulo', 'bruto_usdc', 'neto_usdc', 'metodo', 'hash']
+const HEADER = ['fecha', 'articulo', 'bruto_usdc', 'neto_usdc', 'metodo', 'hash', 'url_explorador']
 
 /** Entrecomilla un campo si trae coma, comillas o salto de línea, y duplica las comillas. */
 function csvField(value: string): string {
@@ -25,6 +25,7 @@ export function buildSalesCsv(
       stroopsToUsdcExact(sale.netStroops),
       methodLabel(sale.method),
       sale.txHash,
+      explorerTxUrl(sale.txHash),
     ]
       .map(csvField)
       .join(','),
