@@ -1,6 +1,8 @@
 import type {
   AuthorArticle,
   AuthorArticlesResponse,
+  AuthorEarnings,
+  AuthorSalesPage,
   CreateArticleRequest,
   UpdateArticleRequest,
 } from '@paperpay/shared'
@@ -164,4 +166,47 @@ export async function listMyArticles(token: string): Promise<AuthorArticle[]> {
   if (!res.ok) throw new AuthorArticleError('network', `list → ${res.status}`)
   const data = (await res.json()) as AuthorArticlesResponse
   return data.articles
+}
+
+/** Ganancias del autor con sesión: totales, por artículo y últimas ventas (#92). */
+export async function getMyEarnings(token: string): Promise<AuthorEarnings> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/authors/earnings`, {
+      headers: authHeaders(token),
+      signal: AbortSignal.timeout(15_000),
+    })
+  } catch (err) {
+    throw asNetworkError(err)
+  }
+
+  if (res.status === 401) throw new AuthorArticleError('session')
+  if (!res.ok) throw new AuthorArticleError('network', `earnings → ${res.status}`)
+  return (await res.json()) as AuthorEarnings
+}
+
+/**
+ * Una página del historial de ventas del autor, la más reciente primero (#95).
+ * `total` dice cuántas hay en total, para saber si quedan más páginas (el "ver más"
+ * del panel y la descarga recorren las páginas con `offset`).
+ */
+export async function getMySalesPage(
+  token: string,
+  limit: number,
+  offset: number,
+): Promise<AuthorSalesPage> {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) }).toString()
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/authors/earnings/sales?${query}`, {
+      headers: authHeaders(token),
+      signal: AbortSignal.timeout(15_000),
+    })
+  } catch (err) {
+    throw asNetworkError(err)
+  }
+
+  if (res.status === 401) throw new AuthorArticleError('session')
+  if (!res.ok) throw new AuthorArticleError('network', `sales → ${res.status}`)
+  return (await res.json()) as AuthorSalesPage
 }

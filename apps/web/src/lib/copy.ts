@@ -264,6 +264,29 @@ export const COPY = {
     deleteError: 'No se pudo borrar. Intenta de nuevo.',
     priceLabel: 'Precio',
     logout: 'Cerrar sesión',
+    earnings: {
+      summaryTitle: 'Tus ganancias',
+      sales: 'Ventas',
+      gross: 'Cobrado',
+      net: 'Recibido',
+      // Pie del resumen y aclaración del neto frente al bruto.
+      netHint: '«Recibido» es lo que la red entregó a tu wallet (el 98% cuando el reparto está activo).',
+      perArticleZero: 'Sin ventas todavía',
+      recentTitle: 'Últimas ventas',
+      viewTx: 'Ver en el explorador',
+      error: 'No pudimos cargar tus ganancias.',
+      // Historial de ventas paginado y descarga (#95).
+      countSeparator: 'de', // "10 de 42"
+      loadMore: 'Ver más',
+      loadingMore: 'Cargando…',
+      loadMoreError: 'No pudimos cargar más ventas.',
+      downloadCsv: 'Descargar CSV',
+      downloadingCsv: 'Generando…',
+      csvError: 'No pudimos generar la descarga.',
+      // Cómo se cobró, para la columna «método» del CSV.
+      methodX402: 'liquidado',
+      methodPollar: 'verificado',
+    },
   },
   authorPublish: {
     title: 'Publicar artículo',
